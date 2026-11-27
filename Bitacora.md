@@ -39,5 +39,43 @@ Pérdida de acceso: Los Nodos 2 y 3 siguen existiendo en la memoria RAM, pero al
 
 
 --------------------------------------------------------------------------
+DIA 1 MINI RETO 2
 
+1 agregarAlFinal en lista vacía
+
+ANTES                     DESPUÉS
+cabeza → null             cabeza ──┐
+cola   → null                      ▼
+tamano = 0                       [A | null]
+                                   ▲
+                          cola ────┘
+                          tamano = 1
+
+Cambian: cabeza, cola y tamano. Los dos apuntan al mismo nodo.
+
+2. agregarAlFinal en lista con varios nodos (agregar D)
+
+ANTES
+cabeza → [A|•] → [B|•] → [C|null]
+                          ▲
+                 cola ────┘
+
+DESPUÉS
+cabeza → [A|•] → [B|•] → [C|•] → [D|null]
+                                    ▲
+                           cola ────┘
+
+Cambian: C.siguiente (que se obtiene con cola.siguiente), cola y tamano. cabeza no cambia.
+
+3. agregarAlInicio en lista vacía: igual que el caso 1.
+
+4. agregarAlInicio en lista con varios nodos (agregar D)
+
+ANTES
+cabeza → [A|•] → [B|•] → [C|null]  ← cola
+
+DESPUÉS
+cabeza → [D|•] → [A|•] → [B|•] → [C|null]  ← cola
+
+Cambian: D.siguiente (apunta a la antigua cabeza), cabeza y tamano. cola no cambia.
 
