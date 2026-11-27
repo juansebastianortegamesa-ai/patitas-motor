@@ -1,13 +1,16 @@
-const Nodo = require('./Nodo');
+const Nodo = require('./nodo');
 
-class ListaEnlazada {
+class ListaEnlazada{
   constructor() {
     this.cabeza = null; 
     this.cola = null;   
     this.tamano = 0;    
   }
 
-  // O(1) agregarALfinal.
+  // mini reto2 
+  //paso3//
+
+  // O(1) agregarALfinal // agrega un nodo sin recorrer la lista.//
   agregarAlFinal(dato) {
     const nuevo = new Nodo(dato);   
     if (this.cabeza === null) {     
@@ -20,7 +23,7 @@ class ListaEnlazada {
     this.tamano++;                  
   }
 
-  // O(1): agregarALincio//
+  // O(1): agregarALincio// agrega un nodo al inicio //
   agregarAlInicio(dato) {
     const nuevo = new Nodo(dato);
     if (this.cabeza === null) {     
@@ -33,7 +36,10 @@ class ListaEnlazada {
     this.tamano++;
   }
 
-  // O(n): visita cada nodo y le pasa su dato a la función "callback"
+
+
+  // PASO 4//
+  // recorrer callback  //
   recorrer(callback) {
     if (typeof callback !== 'function') {
       throw new TypeError('recorrer necesita una función como parámetro');
@@ -45,7 +51,10 @@ class ListaEnlazada {
     }
   }
 
-  // O(n): reutiliza recorrer para llenar un arreglo
+
+
+  //aArreglo//
+  // O(n): reutiliza recorrer para llenar un arreglo//
   aArreglo() {
     const resultado = [];
     this.recorrer((dato) => {        
@@ -54,6 +63,8 @@ class ListaEnlazada {
     return resultado;
   }
 
+
+  //paso 5 //
   // O(1)
   estaVacia() {
     return this.tamano === 0;
@@ -65,8 +76,21 @@ class ListaEnlazada {
   }
 }
 
-module.exports; {
 
-ListaEnlazada;
 
-}
+module.exports = ListaEnlazada;
+
+
+
+  
+
+
+
+
+
+
+
+
+
+
+

@@ -1,7 +1,7 @@
 //mini 1 paso 3 //
 
 
-const Nodo = require("../src/Nodo");
+const Nodo = require("../src/nodo");
 
 const nodo1 = new Nodo({
   fecha: '02/02', motivo: 'Vacunación', veterinario: 'Dra. Ríos', costo: 85000,
@@ -27,22 +27,23 @@ console.log('Historial de Lola:');
 let actual = cabeza;           
 while (actual !== null) {      
   const a = actual.dato;       
-  console.log(`${a.fecha} - ${a.motivo} (${a.veterinario}) - $${a.costo}`);
+  console.log(`${a.fecha} - ${a.motivo} (${a.veterinario}) - $${a.costo.toLocaleString('es-CO')}`);
   actual = actual.siguiente;   
 }
 
 // PASO 5: segundo recorrido para sumar el costo total //
 let total = 0;                  
-actual = cabeza;                
-while (actual !== null) {
-  total += actual.dato.costo;   
-    actual = actual.siguiente; }
+  actual = cabeza;                
+  while (actual !== null) {
+  total += actual.dato.costo;
+  actual = actual.siguiente;
+}
 
 console.log(`Costo total: $${total.toLocaleString('es-CO')}`);
 
 // paso 6 //
-//  PASO 6: perder un enlace a propósito ---
-cabeza.siguiente = null;  // el primer nodo ya no apunta al segundo
+//perder un enlace a propósito y ver que pasa //
+cabeza.siguiente = null;
 
 console.log('Después de perder el enlace:');
 actual = cabeza;
@@ -50,7 +51,4 @@ while (actual !== null) {
   console.log(`${actual.dato.fecha} - ${actual.dato.motivo}`);
   actual = actual.siguiente;
 }
-
-
-
 
