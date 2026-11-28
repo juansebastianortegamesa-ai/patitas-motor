@@ -184,3 +184,302 @@ Después de cada operación, la prueba verifica estos puntos:
 ### 5. Conexión con el siguiente reto
 
 En el MiniReto 3 se agregarán las operaciones para corregir un historial: buscar, insertar en medio y eliminar. Esas operaciones deberán mantener sincronizados `cabeza`, `cola` y `tamano`, como se dibujó arriba.
+
+---
+
+## MiniReto 3: corregir el historial sin romper la cadena
+
+Operaciones nuevas en `ListaEnlazada`: `buscar(condicion)`, `insertarDespuesDe(condicion, dato)` y `eliminar(condicion)`. Las tres reciben una **función de condición** como parámetro (un callback): quien llama decide qué dato busca, y la lista decide cómo recorrerse.
+
+Las tres recorren la lista con dos referencias:
+
+- `actual`: el nodo que se está examinando.
+- `anterior`: el nodo que va justo detrás de `actual`. Solo `eliminar` lo necesita, porque para sacar un nodo hay que cambiar el `siguiente` del que lo precede.
+
+### 1. Dibujos previos de los tres casos de eliminación
+
+Lista de partida en los tres casos: `A → B → C`, con `tamano = 3`.
+
+**Dibujo 1. Eliminar la cabeza (se elimina A)**
+
+```text
+ANTES
+cabeza → [A|•] → [B|•] → [C|null]
+                           ▲
+                  cola ────┘
+
+DESPUÉS
+         [A|•]  (ya no está en la cadena)
+cabeza → [B|•] → [C|null]
+                    ▲
+           cola ────┘
+           tamano = 2
+```
+
+Cambian: `cabeza` (pasa a `A.siguiente`) y `tamano`. `cola` **no** cambia.
+
+**Dibujo 2. Eliminar un nodo intermedio (se elimina B)**
+
+```text
+ANTES
+cabeza → [A|•] → [B|•] → [C|null]
+                           ▲
+                  cola ────┘
+
+DESPUÉS
+cabeza → [A|•] → [C|null]        [B|•]  (ya no está en la cadena)
+                    ▲
+           cola ────┘
+           tamano = 2
+```
+
+Cambian: `A.siguiente` (pasa a apuntar a C, el que venía después de B) y `tamano`. `cabeza` y `cola` **no** cambian.
+
+**Dibujo 3. Eliminar la cola (se elimina C)**
+
+```text
+ANTES
+cabeza → [A|•] → [B|•] → [C|null]
+                           ▲
+                  cola ────┘
+
+DESPUÉS
+cabeza → [A|•] → [B|null]        [C|•]  (ya no está en la cadena)
+                    ▲
+           cola ────┘
+           tamano = 2
+```
+
+Cambian: `B.siguiente` (pasa a ser `null`), `cola` (pasa a ser B) y `tamano`. `cabeza` **no** cambia. Para poder hacer esto hace falta conocer B, el nodo **anterior** a la cola.
+
+**Caso borde. Eliminar el único nodo**
+
+```text
+ANTES                      DESPUÉS
+cabeza ──┐                 cabeza → null
+         ▼                 cola   → null
+       [A | null]          tamano = 0
+         ▲
+cola ────┘
+tamano = 1
+```
+
+Cambian: `cabeza`, `cola` y `tamano`. Si no se pone `cola` en `null`, la lista vacía quedaría con una `cola` apuntando a un nodo que ya no existe.
+
+**Inserción. `insertarDespuesDe` el nodo B (se inserta X)**
+
+```text
+ANTES
+cabeza → [A|•] → [B|•] → [C|null]
+
+DESPUÉS
+cabeza → [A|•] → [B|•] → [X|•] → [C|null]
+```
+
+Cambian: `X.siguiente` (apunta a C), `B.siguiente` (apunta a X) y `tamano`. El orden importa: primero `nuevo.siguiente = actual.siguiente` y después `actual.siguiente = nuevo`. Si se invierte, se pierde la referencia a C y todo lo que venía después queda inalcanzable. Si el nodo encontrado es la cola, además `cola` pasa a ser el nodo nuevo.
+
+**Resumen de qué cambia**
+
+| Operación | `cabeza` | `cola` | Enlace que cambia | `tamano` |
+|---|---|---|---|---|
+| Eliminar la cabeza | pasa a `cabeza.siguiente` | no cambia (salvo que fuera el único nodo) | ninguno | -1 |
+| Eliminar un nodo intermedio | no cambia | no cambia | `anterior.siguiente = actual.siguiente` | -1 |
+| Eliminar la cola | no cambia | pasa a `anterior` | `anterior.siguiente = null` | -1 |
+| Eliminar el único nodo | pasa a `null` | pasa a `null` | ninguno | -1 |
+| Eliminar algo que no existe | no cambia | no cambia | ninguno | no cambia |
+| Insertar después de un nodo intermedio | no cambia | no cambia | `nuevo.siguiente = actual.siguiente` y `actual.siguiente = nuevo` | +1 |
+| Insertar después de la cola | no cambia | pasa al nodo nuevo | `actual.siguiente = nuevo` | +1 |
+
+### 2. Análisis de complejidad
+
+| Método | Tiempo | Justificación |
+|---|---|---|
+| `buscar` | O(n) | En el peor caso (el dato no existe o está al final) recorre los n nodos. En el mejor caso, si está en la cabeza, es O(1) |
+| `insertarDespuesDe` | O(n) | Encontrar el nodo cuesta O(n). La inserción en sí (dos enlaces, quizá `cola`, y `tamano`) es O(1) |
+| `eliminar` | O(n) | Encontrar el nodo y su anterior cuesta O(n). Desenlazarlo es O(1). Si el nodo es la cabeza, el ciclo no avanza y es O(1) |
+
+**¿Por qué eliminar la cola en una lista simplemente enlazada requiere recorrerla?**
+
+Eliminar la cola exige dos cambios: poner `siguiente = null` en el **penúltimo** nodo y mover `cola` hacia él. Pero en una lista simplemente enlazada cada nodo solo conoce al que viene **después**; no existe ninguna referencia hacia atrás. La `cola` sabe que es el último, pero no sabe quién es su anterior. La única manera de encontrar al penúltimo es empezar en `cabeza` y avanzar hasta el nodo cuyo `siguiente` sea la cola, lo que cuesta O(n).
+
+Esto contrasta con `agregarAlFinal`, que es O(1): para agregar solo hace falta conocer al **último** nodo (lo da `cola`), no al penúltimo.
+
+### 3. Decisiones de diseño
+
+- `buscar` devuelve el **primer dato** que cumple la condición (el dato, no el nodo), o `null` si ninguno la cumple.
+- `eliminar` devuelve el dato eliminado, o `null` si no existe. Si la lista está vacía, también devuelve `null` y no modifica nada.
+- `insertarDespuesDe` devuelve `true` si insertó y `false` si no encontró un nodo que cumpla la condición. El enunciado no dice qué hacer en ese caso; elegí devolver `false` y dejar la lista intacta.
+- Si hay datos repetidos, `eliminar` y `insertarDespuesDe` actúan solo sobre el **primero** que cumpla la condición. Esto cubre el caso de una atención registrada dos veces.
+- Las tres operaciones validan con `_validarCondicion` que la condición sea una función y, si no lo es, lanzan `TypeError` con un mensaje claro. Se valida al inicio para que el error salte siempre, incluso con la lista vacía, donde el ciclo nunca llegaría a llamar a la condición y el valor equivocado pasaría sin avisar.
+
+### 4. Resultados de las pruebas
+
+Ejecución de `node casos-bordes.js` (carpeta `pruebas`):
+
+```text
+OK  Caso 1: eliminar en lista vacía -> [] cabeza=null cola=null tamano=0
+OK  Caso 2: eliminar el único nodo -> [] cabeza=null cola=null tamano=0
+OK  Caso 3: eliminar la cabeza -> [B, C] cabeza=B cola=C tamano=2
+OK  Caso 4: eliminar la cola -> [A, B] cabeza=A cola=B tamano=2
+OK  Caso 5: eliminar algo que no existe -> [A, B, C] cabeza=A cola=C tamano=3
+OK  Caso 6: insertar después de la cola -> [A, B, C, D] cabeza=A cola=D tamano=4
+OK  Extra 1: eliminar un nodo intermedio -> [A, C] cabeza=A cola=C tamano=2
+OK  Extra 2: insertar después de la cabeza (en medio) -> [A, X, B, C] cabeza=A cola=C tamano=4
+OK  Extra 3: insertar entre dos nodos -> [A, B, X, C] cabeza=A cola=C tamano=4
+OK  Extra 4: insertar donde no existe la condición -> [A, B] cabeza=A cola=B tamano=2
+OK  Extra 5: insertar en lista vacía -> [] cabeza=null cola=null tamano=0
+OK  Extra 6: con duplicados elimina solo el primero -> [B, A] cabeza=B cola=A tamano=2
+OK  Extra 7: la lista sigue usable tras vaciarse -> [N] cabeza=N cola=N tamano=1
+OK  Extra 8: buscar no modifica la lista -> [A, B, C] cabeza=A cola=C tamano=3
+OK  Extra 9: buscar con objetos devuelve el primero que coincide
+OK  buscar, insertarDespuesDe y eliminar rechazan una condición que no sea función
+```
+
+Los **seis casos borde** que pide la actividad (paso 4) son los Casos 1 a 6. La verificación de `cabeza`, `cola` y `tamano` después de cada prueba (paso 5) la hace la función `verificar`, y su resultado se ve en cada línea de arriba:
+
+| Caso | Operación | Devuelve | Lista resultante | `cabeza` | `cola` | `tamano` |
+|---|---|---|---|---|---|---|
+| 1 | `eliminar` en lista vacía | `null` | `[]` | `null` | `null` | 0 |
+| 2 | `eliminar` el único nodo (A) | `'A'` | `[]` | `null` | `null` | 0 |
+| 3 | `eliminar` la cabeza (A) de `[A, B, C]` | `'A'` | `[B, C]` | B | C | 2 |
+| 4 | `eliminar` la cola (C) de `[A, B, C]` | `'C'` | `[A, B]` | A | B | 2 |
+| 5 | `eliminar` un dato que no existe | `null` | `[A, B, C]` | A | C | 3 |
+| 6 | `insertarDespuesDe` la cola (C) el dato D | `true` | `[A, B, C, D]` | A | D | 4 |
+
+Después de **cada** prueba, `verificar` comprueba:
+
+- El orden de los datos con `aArreglo()`.
+- Que `tamano` coincide con el esperado **y** con la cantidad real de nodos, contados recorriendo la cadena.
+- Que `cola` es exactamente el último nodo real de la cadena (se encuentra recorriendo desde `cabeza`, sin usar `cola`).
+- Que `cola.siguiente` es `null`.
+- Que en una lista vacía `cabeza` y `cola` son `null`, y con un solo nodo son el mismo objeto.
+
+**Las pruebas de los MiniRetos anteriores siguen pasando** (el MiniReto 3 modificó `ListaEnlazada.js`):
+
+```text
+PS D:\programacion\riwitrabajos\motor-patitas\pruebas> node lista.js
+OK  Lista vacía: cabeza=null, cola=null, tamano=0
+OK  Caso 1: agregarAlFinal en lista vacía -> [A] tamano=1
+OK  Caso 2: agregarAlInicio en lista vacía -> [A] tamano=1
+OK  Caso 3: agregarAlFinal con un nodo -> [A, B] tamano=2
+OK  Caso 4: agregarAlInicio con un nodo -> [B, A] tamano=2
+OK  Caso 5: agregarAlFinal con varios nodos -> [A, B, C, D] tamano=4
+OK  Caso 6: agregarAlInicio con varios nodos -> [D, A, B, C] tamano=4
+OK  recorrer rechaza algo que no sea función
+```
+
+```text
+PS D:\programacion\riwitrabajos\motor-patitas\pruebas> node nodos.js
+Historial de Lola:
+02/02 - Vacunación (Dra. Ríos) - $85.000
+15/03 - Control de peso (Dr. Gómez) - $40.000
+20/05 - Limpieza dental (Dra. Ríos) - $150.000
+Costo total: $275.000
+Después de perder el enlace:
+02/02 - Vacunación
+```
+
+### 5. Experimentos: ¿las pruebas detectan errores?
+
+Para comprobar que las pruebas realmente sirven, rompí el código a propósito de dos maneras y ejecuté `node casos-bordes.js`.
+
+**Experimento 1: quitar el método `eliminar` completo.**
+
+```text
+casos-bordes.js:59
+assert.strictEqual(lista.eliminar(es('A')), null);
+                         ^
+
+TypeError: lista.eliminar is not a function
+```
+
+JavaScript busca `eliminar` dentro de `lista`; como la clase ya no lo define, el resultado es `undefined`, y `undefined` no se puede llamar con `()`. El error aparece en la línea 59, que es la primera vez que las pruebas usan `eliminar` (Caso 1).
+
+**Experimento 2: en `eliminar`, cambiar `this.cola = anterior;` por `this.cola = actual;`.**
+
+```text
+OK  Caso 1: eliminar en lista vacía -> [] cabeza=null cola=null tamano=0
+AssertionError [ERR_ASSERTION]: Caso 2: eliminar el único nodo: cola no es el último nodo real
++ actual - expected
+
++ Nodo {
++   dato: 'A',
++   siguiente: null
++ }
+- null
+    at verificar (casos-bordes.js:37:10)
+```
+
+**Cómo se lee:**
+
+- El Caso 1 pasó porque con la lista vacía `eliminar` devuelve `null` antes de llegar a la línea modificada.
+- El Caso 2 falló en la línea 37 de `verificar`, la comprobación de que `cola` es el último nodo real. "actual" es lo que la lista tiene guardado en `cola` (el nodo A) y "expected" es lo que debería haber (`null`, porque la lista quedó vacía).
+- **Por qué es un error aunque el dato eliminado sí se devuelva bien:** al eliminar el único nodo, `cabeza` queda en `null` (correcto), pero con el cambio `cola` queda apuntando a `actual`, es decir, **al nodo que acaba de eliminarse**. Es una referencia "fantasma" a un nodo que ya no pertenece a la lista. El dato devuelto, `aArreglo()` y `tamano` se ven bien, y solo la comprobación sobre `cola` lo delata.
+- **Qué consecuencia tendría si pasara desapercibido:** al eliminar la cola de `[A, B, C]` con este error, `cola` seguiría en C. Un `agregarAlFinal('D')` posterior colgaría D de un nodo que ya no está en la cadena: D quedaría inalcanzable y `tamano` no coincidiría con la cantidad real de nodos. Es exactamente lo que prohíbe el criterio de la actividad ("ninguna operación deja nodos inalcanzables ni `tamano` incorrecto").
+
+**Qué debería pasar y por qué (análisis del Experimento 2)**
+
+*Idea clave.* En `eliminar`, este bloque actualiza la `cola` solo cuando el nodo eliminado era el último:
+
+```javascript
+if (actual === this.cola) {
+  this.cola = anterior;   // correcto: la nueva cola es el nodo que iba justo ANTES
+}
+```
+
+`actual` es precisamente el nodo que se está sacando de la lista, así que la nueva cola no puede ser `actual`: tiene que ser `anterior`. Si no hay `anterior` (el nodo eliminado era el único), `anterior` vale `null` y la lista queda vacía, con `cabeza = null` y `cola = null`. Con el error (`this.cola = actual`), la cola queda apuntando al nodo que acaba de salir de la lista.
+
+*Cuándo se ejecuta esa línea.* Solo si `actual === this.cola`, es decir, únicamente cuando se elimina el **último** nodo. En cualquier otro caso la condición es falsa y el error no se manifiesta. Por eso no todos los casos fallan:
+
+| Caso | ¿Llega a la línea modificada? | Resultado con el error | Por qué |
+|---|---|---|---|
+| 1. Eliminar en lista vacía | No: devuelve `null` antes del ciclo de enlaces | Pasa | No se modifica nada |
+| 2. Eliminar el único nodo | **Sí**: el único nodo es la cola | **Falla** | `cola` queda en A, debía ser `null` |
+| 3. Eliminar la cabeza (A de `[A, B, C]`) | No: `actual` es A y la cola es C | Pasa | `actual !== cola` |
+| 4. Eliminar la cola (C de `[A, B, C]`) | **Sí**: C es la cola | **Falla** | `cola` queda en C, debía ser B |
+| 5. Eliminar algo que no existe | No: devuelve `null` al no encontrarlo | Pasa | No se modifica nada |
+| 6. Insertar después de la cola | No: usa `insertarDespuesDe`, no `eliminar` | Pasa | La línea modificada no se ejecuta |
+
+Al ejecutar `node casos-bordes.js` normalmente solo se ve el **primer** fallo (el Caso 2), porque un `AssertionError` detiene el script y el Caso 4 nunca llega a correr. Revisados por separado, los casos que fallan son el 2 y el 4, que son exactamente los dos en que se elimina el último nodo.
+
+*Seguimiento del Caso 2 con el error* (lista `[A]`, se elimina A):
+
+| Momento | `anterior` | `actual` | `cabeza` | `cola` | `tamano` |
+|---|---|---|---|---|---|
+| Antes de eliminar | (no existe) | (no existe) | A | A | 1 |
+| Termina el ciclo de búsqueda (A cumple la condición) | `null` | A | A | A | 1 |
+| `anterior === null`, entonces `cabeza = actual.siguiente` | `null` | A | `null` | A | 1 |
+| `actual === cola`, entonces `cola = actual` (**error**) | `null` | A | `null` | **A** | 1 |
+| `tamano--` y `return actual.dato` | `null` | A | `null` | **A** | 0 |
+
+Resultado: `cabeza` es `null` pero `cola` apunta a A, un nodo que ya no pertenece a la lista. Lo correcto era `cola = anterior = null`. La comprobación de la línea 37 lo detecta: `cola` ("actual") es el nodo A, y el último nodo real encontrado recorriendo desde la cabeza ("expected") es `null`.
+
+*Seguimiento del Caso 4 con el error* (lista `[A, B, C]`, se elimina C): el ciclo termina con `anterior = B` y `actual = C`. Como `anterior` no es `null`, se hace `B.siguiente = C.siguiente`, o sea `B.siguiente = null` (correcto). Luego `actual === cola`, y con el error `cola = actual` deja la cola en C, cuando debía quedar en B (`anterior`). El resultado es `[A, B]` con `tamano = 2`, pero `cola` apunta a C, que ya no está en la cadena.
+
+*Por qué es un error aunque el dato eliminado sí se devuelva bien.* `eliminar` devuelve `actual.dato`, que es correcto en ambos casos. Además, `aArreglo()` y `tamano` coinciden con lo esperado, porque `aArreglo()` recorre desde `cabeza` (no usa `cola`) y `tamano--` sí se ejecutó. Las tres primeras comprobaciones de `verificar` pasan; solo la comprobación sobre `cola` descubre el problema. Si `verificar` revisara únicamente el contenido y el tamaño, este error pasaría sin ser detectado.
+
+*Por qué conviene comprobar el estado justo después de cada operación.* El Extra 7 (`eliminar` el único nodo y luego `agregarAlFinal('N')`) pasa incluso con el error. Al agregar a una lista con `cabeza === null`, `agregarAlFinal` reasigna `cabeza` y `cola`, y eso tapa el estado incorrecto que dejó `eliminar`. Por eso el Caso 2, que verifica la lista inmediatamente después de eliminar, es el que lo detecta.
+
+Después del experimento devolví el cambio a `this.cola = anterior;` y las 16 pruebas volvieron a pasar.
+
+### 6. Errores encontrados
+
+**Error 1. La función `verificar` de `lista.js` no soporta listas vacías** (detectado al preparar los casos borde, antes de que llegara a fallar en una prueba).
+
+- **Dónde:** `pruebas/lista.js`, línea 32:
+  ```javascript
+  assert.strictEqual(lista.cabeza.dato, esperado[0], `${nombre}: cabeza incorrecta`);
+  ```
+- **Problema:** con una lista vacía, `cabeza` es `null`, y leer `.dato` de `null` lanza `TypeError: Cannot read properties of null (reading 'dato')`. En el MiniReto 2 no se notaba porque todos los casos terminaban con al menos un nodo. En el MiniReto 3 hay casos que terminan con la lista vacía (eliminar en lista vacía, eliminar el único nodo). Se comprobó ejecutando esa función con una lista vacía: falla con ese mismo error.
+- **Solución:** en `casos-bordes.js`, `verificar` separa los dos casos con `if (esperado.length === 0)`. Si la lista debe estar vacía, comprueba que `cabeza` y `cola` sean `null`; solo lee `.dato` cuando hay nodos.
+- **Lección:** toda función auxiliar de pruebas debe contemplar la lista vacía, y leer una propiedad de un valor que puede ser `null` obliga a comprobarlo antes.
+
+**Error 2 (riesgo detectado y prevenido). Una condición que no es función pasa sin avisar cuando la lista está vacía.**
+
+- **Problema:** sin validación, `buscar(42)` sobre una lista vacía devuelve `null` en lugar de fallar, porque el ciclo `while (actual !== null)` no se ejecuta y nunca se intenta llamar a `condicion(...)`. Con una lista que sí tiene datos, el mismo error sí aparece, pero como `TypeError: condicion is not a function` dentro del ciclo, lejos de la verdadera causa (quien llamó pasó un valor equivocado).
+- **Solución:** el método `_validarCondicion` se llama en la primera línea de `buscar`, `insertarDespuesDe` y `eliminar`, de modo que el error salta siempre y con el mensaje `la condición debe ser una función`.
+- **Lección:** validar los parámetros al inicio de un método hace que los errores aparezcan cerca de su causa y no dependan del estado de la lista.
+
+**Errores provocados a propósito:** en la sección 5 se documentan dos errores generados deliberadamente para comprobar las pruebas: `TypeError: lista.eliminar is not a function` (al quitar el método) y `AssertionError ... cola no es el último nodo real` (al cambiar `anterior` por `actual`).
+
+### 7. Conexión con el siguiente reto
