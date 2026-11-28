@@ -25,7 +25,7 @@ Representación gráfica de la lista enlazada simple creada para el historial de
 
 ### 2. Enlace perdido a propósito (paso 6)
 
-En el script asigné `null` al siguiente del primer nodo:
+En el script asigné `null` al siguiente del primer nodo (en `pruebas/nodos.js` ese bloque está comentado con `/* ... */`; se descomenta para reproducirlo):
 
 ```javascript
 cabeza.siguiente = null;
@@ -482,4 +482,108 @@ Después del experimento devolví el cambio a `this.cola = anterior;` y las 16 p
 
 **Errores provocados a propósito:** en la sección 5 se documentan dos errores generados deliberadamente para comprobar las pruebas: `TypeError: lista.eliminar is not a function` (al quitar el método) y `AssertionError ... cola no es el último nodo real` (al cambiar `anterior` por `actual`).
 
-### 7. Conexión con el siguiente reto
+
+---
+
+## MiniReto 4: Patitas v0.1, historiales completos
+En el MiniReto 4 se integra `ListaEnlazada` dentro de una clase coordinadora (`RegistroClinico`) mediante **composición**, usando un `Map` para administrar los historiales de varias mascotas a la vez, generar reportes recorriendo cada lista y comparar el rendimiento de la lista enlazada frente a un arreglo nativo.
+
+Para manejar varias mascotas sin mezclar sus atenciones, creé la clase `RegistroClinico` (`src/RegistroClinico.js`). En lugar de heredar de `ListaEnlazada`, aplica **composición**: guarda un `Map` (`this.historiales`) donde cada clave es el nombre de la mascota y su valor es una instancia independiente de `ListaEnlazada`.
+
+### 1. Diagrama de la estructura (composición con `Map` y `ListaEnlazada`)
+
+Representación en memoria tras cargar los 8 registros digitalizados de la clínica en `src/reporte.js`:
+
+```text
+ RegistroClinico
+ +-------------------------------------------------------------------------+
+ | this.historiales (Map)                                                  |
+ |                                                                         |
+ |  "Lola (gata)"  ──> ListaEnlazada (tamano: 3)                           |
+ |                      cabeza -> [02/02] -> [15/03] -> [20/05] -> null    |
+ |                                                      ▲                  |
+ |                                                    cola                 |
+ |                                                                         |
+ |  "Toby (perro)" ──> ListaEnlazada (tamano: 3)                           |
+ |                      cabeza -> [10/01] -> [12/01] -> [05/04] -> null    |
+ |                                                      ▲                  |
+ |                                                    cola                 |
+ |                                                                         |
+ |  "Mía (gata)"   ──> ListaEnlazada (tamano: 2)                           |
+ |                      cabeza -> [18/02] -> [25/02] -> null               |
+ |                                           ▲                             |
+ |                                         cola                            |
+ +-------------------------------------------------------------------------+
+```
+
+### 2. Tabla comparativa: `ListaEnlazada` vs. arreglo
+
+Comparación de complejidad temporal para las cinco operaciones clave entre nuestra `ListaEnlazada` (con punteros `cabeza` y `cola`) y un arreglo nativo (`Array`) de JavaScript:
+
+| Operación | `ListaEnlazada` | Arreglo (`Array`) | Por qué se comportan así |
+|---|---|---|---|
+| **Agregar al final** | **O(1)** | **O(1)** amortizado | En la lista se conecta el nuevo nodo directo a `this.cola.siguiente` y se actualiza `this.cola` sin recorrer la cadena. En un arreglo (`push`) se escribe al final del bloque de memoria; solo cuesta O(n) ocasionalmente cuando el motor necesita redimensionar el arreglo. |
+| **Agregar al inicio** | **O(1)** | **O(n)** | En la lista basta con crear el nodo, apuntar `nuevo.siguiente` a `this.cabeza` y mover `this.cabeza`. En un arreglo (`unshift`), hay que desplazar **todos** los n elementos una posición a la derecha en memoria para abrir espacio en el índice `0`. |
+| **Acceder a la atención número *k*** | **O(n)** | **O(1)** | La lista no guarda nodos en memoria contigua ni tiene índices; obliga a caminar nodo por nodo desde `cabeza` hasta llegar al paso *k*. El arreglo calcula la dirección exacta de memoria en un solo salto (`arreglo[k]`). |
+| **Buscar** | **O(n)** | **O(n)** | Sin un índice ordenado por el criterio de búsqueda, ambas estructuras deben inspeccionar elemento por elemento desde el principio hasta encontrar coincidencia o llegar al final. |
+| **Eliminar la primera** | **O(1)** | **O(n)** | En la lista solo se mueve `this.cabeza = this.cabeza.siguiente` (y se pone `cola = null` si queda vacía). En un arreglo (`shift`), tras borrar la posición `0`, hay que reindexar y mover los n - 1 elementos restantes hacia la izquierda. |
+
+### 3. Decisiones de diseño
+
+- **Uso de `Map` como índice de historiales:** elegí `Map` en lugar de un objeto literal (`{}`) porque evita colisiones con propiedades heredadas del prototipo (`Object.prototype`: en un objeto `{}`, `obj["constructor"]` existe aunque nadie lo haya registrado, mientras que en un `Map` no), admite cualquier tipo de clave y ofrece operaciones directas en O(1) promedio (`.has()`, `.get()`, `.set()`). Además mantiene el orden de inserción, que es el orden en que aparecen las mascotas en el reporte.
+- **Creación automática del historial en `registrarAtencion(mascota, atencion)`:** antes de insertar, el método comprueba `!this.historiales.has(mascota)`. Si es la primera visita del paciente, crea una `ListaEnlazada` vacía y la guarda en el `Map`; si ya existía, recupera su lista y agrega la atención al final en O(1) sin sobrescribir consultas anteriores.
+- **Validaciones defensivas al inicio:** `registrarAtencion` verifica que `mascota` sea un texto no vacío y que `atencion` sea un objeto (ni `null` ni un arreglo) antes de tocar el `Map`, evitando crear entradas vacías si llegan datos inválidos.
+- **Búsqueda de vacunación sin índices:** en `src/reporte.js`, la vacunación de cada paciente se obtiene exclusivamente con el método `buscar` de `ListaEnlazada` (`historial.buscar(...)`), sin convertir la lista a arreglo ni usar posiciones numéricas. Cuando `buscar` devuelve `null` (como en el caso de Mía), el reporte muestra `"sin registro"`. La condición comprueba primero que `motivo` sea un texto, para que una atención sin motivo no detenga el reporte.
+- **Límite conocido de "última vacunación":** `buscar` devuelve la **primera** coincidencia desde la cabeza, y el historial está en orden cronológico (la más antigua primero). Con los datos actuales cada mascota tiene a lo sumo una vacunación, así que el resultado coincide con la última. Si una mascota tuviera dos vacunaciones, `buscar` devolvería la más antigua; para obtener la más reciente habría que registrar las atenciones con `agregarAlInicio` o recorrer toda la lista y quedarse con la última coincidencia.
+
+### 4. Resultados de ejecución del reporte
+
+Ejecución de `node reporte.js` (carpeta `src`) con los 8 registros digitalizados de la clínica. El mismo reporte se obtiene desde la raíz del proyecto con `node src/reporte.js`:
+
+```text
+PS D:\programacion\riwitrabajos\motor-patitas\src> node reporte.js
+Mascota: Lola (gata)
+Número de atenciones: 3
+Historial cronológico:
+  • 02/02 - Vacunación anual (Dra. Ríos) - $85.000
+  • 15/03 - Control de peso (Dr. Gómez) - $40.000
+  • 20/05 - Limpieza dental (Dra. Ríos) - $150.000
+Última vacunación: 02/02 - Vacunación anual (Dra. Ríos)
+Costo total: $275.000
+------------------------------------------------------
+Mascota: Toby (perro)
+Número de atenciones: 3
+Historial cronológico:
+  • 10/01 - Consulta por cojera (Dr. Gómez) - $60.000
+  • 12/01 - Radiografía de pata (Dr. Gómez) - $120.000
+  • 05/04 - Vacunación anual (Dra. Ríos) - $85.000
+Última vacunación: 05/04 - Vacunación anual (Dra. Ríos)
+Costo total: $265.000
+------------------------------------------------------
+Mascota: Mía (gata)
+Número de atenciones: 2
+Historial cronológico:
+  • 18/02 - Esterilización (Dra. Ríos) - $280.000
+  • 25/02 - Control posquirúrgico (Dra. Ríos) - $0
+Última vacunación: sin registro
+Costo total: $280.000
+------------------------------------------------------
+```
+
+**Resumen verificado por paciente:**
+
+| Mascota | Atenciones | Orden cronológico | Última vacunación (`buscar`) | Costo total |
+|---|---|---|---|---|
+| **Lola (gata)** | 3 | `02/02` → `15/03` → `20/05` | `02/02 - Vacunación anual (Dra. Ríos)` | **$275.000** |
+| **Toby (perro)** | 3 | `10/01` → `12/01` → `05/04` | `05/04 - Vacunación anual (Dra. Ríos)` | **$265.000** |
+| **Mía (gata)** | 2 | `18/02` → `25/02` | `sin registro` | **$280.000** |
+
+### 5. Casos contemplados en el reporte
+
+- **Paciente sin vacunación registrada (Mía):** al ejecutar `historial.buscar(...)`, el ciclo recorre sus dos nodos (`Esterilización` y `Control posquirúrgico`) y, al no encontrar coincidencia, devuelve `null`. El reporte traduce ese `null` a `"sin registro"` sin lanzar errores.
+- **Atención con costo `$0` (Mía, `25/02`):** el control posquirúrgico tiene costo `0`. El acumulador `costoTotal += atencion.costo` suma `0` correctamente y mantiene el total en `$280.000` sin afectar el conteo de atenciones (`2`).
+- **Aislamiento entre historiales:** al registrar atenciones intercaladas o secuenciales para Lola, Toby y Mía, cada clave del `Map` mantiene su propia referencia de `cabeza`, `cola` y `tamano`, de modo que las operaciones sobre una mascota no alteran las listas de las demás.
+
+### 6. Estado de la versión v0.1
+
+Con `Nodo.js`, `ListaEnlazada.js`, `RegistroClinico.js`, `reporte.js`, las pruebas unitarias en `pruebas/`, esta bitácora y el archivo `README.md`, queda completada la versión **Patitas v0.1** lista para subir al repositorio.

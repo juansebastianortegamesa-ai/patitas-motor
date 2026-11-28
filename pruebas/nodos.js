@@ -50,7 +50,8 @@ while (actual !== null) {
 console.log(`Costo total: $${total.toLocaleString("es-CO")}`);
 
 // paso 6 //
-//perder un enlace a propósito y ver que pasa //
+//perder un enlace a propósito //
+/*
 cabeza.siguiente = null;
 
 console.log("Después de perder el enlace:");
@@ -59,3 +60,5 @@ while (actual !== null) {
   console.log(`${actual.dato.fecha} - ${actual.dato.motivo}`);
   actual = actual.siguiente;
 }
+*/
+

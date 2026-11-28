@@ -20,22 +20,26 @@ function contarNodos(lista) {
 }
 
 function verificar(nombre, lista, esperado) {
-  const ultimo = esperado.length - 1;
-
   // deepStrictEqual compara el CONTENIDO de dos arreglos, elemento a elemento
   assert.deepStrictEqual(lista.aArreglo(), esperado, `${nombre}: orden incorrecto`);
 
-  // strictEqual compara con ===
-
+  
   assert.strictEqual(lista.tamano, esperado.length, `${nombre}: tamano incorrecto`);
   assert.strictEqual(contarNodos(lista), lista.tamano, `${nombre}: tamano no coincide con los nodos reales`);
-  assert.strictEqual(lista.cabeza.dato, esperado[0], `${nombre}: cabeza incorrecta`);
-  assert.strictEqual(lista.cola.dato, esperado[ultimo], `${nombre}: cola incorrecta`);
-  assert.strictEqual(lista.cola.siguiente, null, `${nombre}: cola.siguiente debe ser null`);
-  if (esperado.length === 1) {
+
+  if (esperado.length === 0) {
+  
+    assert.strictEqual(lista.cabeza, null, `${nombre}: cabeza debe ser null`);
+    assert.strictEqual(lista.cola, null, `${nombre}: cola debe ser null`);
+  } else {
+    const ultimo = esperado.length - 1; // posición del último dato esperado
+    assert.strictEqual(lista.cabeza.dato, esperado[0], `${nombre}: cabeza incorrecta`);
+    assert.strictEqual(lista.cola.dato, esperado[ultimo], `${nombre}: cola incorrecta`);
+    assert.strictEqual(lista.cola.siguiente, null, `${nombre}: cola.siguiente debe ser null`);
+    if (esperado.length === 1) {
     
-    
-    assert.strictEqual(lista.cabeza, lista.cola, `${nombre}: cabeza y cola deben ser el mismo nodo`);
+      assert.strictEqual(lista.cabeza, lista.cola, `${nombre}: cabeza y cola deben ser el mismo nodo`);
+    }
   }
   console.log(`OK  ${nombre} -> [${lista.aArreglo().join(', ')}] tamano=${lista.tamano}`);
 }
