@@ -587,3 +587,179 @@ Costo total: $280.000
 ### 6. Estado de la versión v0.1
 
 Con `Nodo.js`, `ListaEnlazada.js`, `RegistroClinico.js`, `reporte.js`, las pruebas unitarias en `pruebas/`, esta bitácora y el archivo `README.md`, queda completada la versión **Patitas v0.1** lista para subir al repositorio.
+
+---
+
+## MiniReto 5: la fila de espera con una `Cola` (FIFO)
+
+En recepción los turnos se atienden en el orden en que llegan: **primero en entrar, primero en salir** (FIFO, *First In, First Out*). Implementé la clase `Cola` (`src/cola.js`) reutilizando `Nodo`. Es una lista enlazada con dos referencias: `frente` (el primer nodo, por donde se **saca**) y `final` (el último nodo, por donde se **agrega**), más un contador `cantidad`. Con las dos referencias, ni agregar ni sacar necesitan recorrer la cadena.
+
+### 1. Dibujo previo: encolar a Lola, Toby y Mía, y desencolar una vez
+
+```text
+ESTADO INICIAL
+frente → null
+final  → null
+cantidad = 0
+
+DESPUÉS DE encolar(Lola)
+frente ──┐
+         ▼
+       [Lola | null]
+         ▲
+final ───┘
+cantidad = 1
+
+DESPUÉS DE encolar(Toby)
+frente → [Lola|•] → [Toby|null]
+                       ▲
+              final ───┘
+cantidad = 2
+
+DESPUÉS DE encolar(Mía)
+frente → [Lola|•] → [Toby|•] → [Mía|null]
+                                  ▲
+                         final ───┘
+cantidad = 3
+
+DESPUÉS DE desencolar()  → devuelve Lola
+         [Lola]  (salió de la cola)
+frente → [Toby|•] → [Mía|null]
+                       ▲
+              final ───┘
+cantidad = 2
+```
+
+Qué cambia en cada operación:
+
+| Operación | `frente` | `final` | Enlace que cambia | `cantidad` |
+|---|---|---|---|---|
+| `encolar` en cola vacía | pasa al nodo nuevo | pasa al nodo nuevo | ninguno | +1 |
+| `encolar` con nodos | no cambia | pasa al nodo nuevo | `final.siguiente = nuevo` | +1 |
+| `desencolar` con varios nodos | pasa a `frente.siguiente` | no cambia | ninguno | -1 |
+| `desencolar` el último nodo | pasa a `null` | **pasa a `null`** | ninguno | -1 |
+| `desencolar` en cola vacía | no cambia | no cambia | ninguno (devuelve `null`) | no cambia |
+
+**Dos detalles que importan:**
+
+- En `encolar`, el orden es primero `final.siguiente = nuevo` y después `final = nuevo`. Si se invierte, se pierde la referencia al antiguo último nodo y no se puede enlazar.
+- En `desencolar`, cuando se saca el último nodo, `frente` queda en `null` por sí solo (porque el `siguiente` del último era `null`), pero **`final` hay que ponerlo en `null` a mano**. Si no, `final` quedaría apuntando a un nodo que ya salió y el siguiente `encolar` lo colgaría de algo que ya no pertenece a la cola.
+
+### 2. Qué hace cada método
+
+| Método | Qué hace | Devuelve | Tiempo |
+|---|---|---|---|
+| `constructor()` | Crea la cola vacía: `frente = null`, `final = null`, `cantidad = 0` | — | O(1) |
+| `encolar(dato)` | Envuelve el dato en un `Nodo`, lo enlaza detrás del último y lo marca como `final`. Si la cola estaba vacía, también lo marca como `frente` | nada | O(1) |
+| `desencolar()` | Saca el nodo del `frente`, avanza `frente` al siguiente y, si la cola quedó vacía, pone `final` en `null`. En cola vacía no hace nada | el dato del turno que sale, o `null` si la cola está vacía | O(1) |
+| `verFrente()` | Mira el dato del primer turno **sin sacarlo** | el dato del frente, o `null` si está vacía | O(1) |
+| `estaVacia()` | Compara `cantidad` con 0 | `true` / `false` | O(1) |
+| `tamano()` | Devuelve el contador `cantidad` | un número | O(1) |
+
+### 3. Decisiones de diseño
+
+- `encolar` y `desencolar` **no tienen ciclos**: hacen un número fijo de asignaciones sin importar cuántos turnos haya en la cola. Eso es lo que las hace O(1).
+- `desencolar` en cola vacía devuelve `null` sin lanzar error y **no modifica** `frente` ni `final`, así que la cola sigue en un estado válido.
+- `desencolar` devuelve el **dato** (el turno), no el nodo: quien usa la cola solo ve turnos, no la estructura interna.
+- Al sacar un nodo se le pone `siguiente = null` para que no quede enlazado con los demás.
+- `tamano()` es O(1) porque se mantiene un contador (`cantidad`), igual que `tamano` en `ListaEnlazada`.
+- Cada turno es un objeto `{ mascota, tutor, horaLlegada, motivo }`.
+- El archivo de pruebas se llama `pruebas/COLAS.js` (en mayúsculas) porque el editor no me dejó crear dos archivos con el mismo nombre.
+
+### 4. Resultados de las pruebas
+
+Ejecución de `node COLAS.js` (carpeta `pruebas`):
+
+```text
+PS D:\programacion\riwitrabajos\motor-patitas\pruebas> node COLAS.js
+OK  Cola vacía: frente=null, final=null, tamano=0
+OK  desencolar en cola vacía -> null y la cola queda en estado válido
+OK  Se encolaron 5 turnos: frente=Lola, final=Nina, tamano=5
+OK  verFrente muestra a Lola y no modifica la cola
+OK  Orden FIFO: Lola (gata) -> Toby (perro) -> Mía (gata) -> Rocky (perro) -> Nina (conejo)
+OK  Cola vacía tras desencolar todo: frente=null, final=null
+OK  La cola sigue funcionando después de vaciarse
+OK  Intercalar encolar/desencolar mantiene el orden FIFO
+OK  encolar y desencolar no contienen ciclos (for / while / do)
+OK  20.000 operaciones aleatorias coinciden con un arreglo de referencia
+```
+
+Qué comprueba cada parte:
+
+- **`verificar`** se llama después de **cada** operación. Recorre la cadena real desde `frente` (sin fiarse de `final` ni de `cantidad`) y comprueba el orden, el tamaño, que `final` sea el último nodo real, que `final.siguiente` sea `null` y que, con la cola vacía, `frente` y `final` sean `null`.
+- **Orden FIFO:** los cinco turnos (Lola, Toby, Mía, Rocky, Nina) salen exactamente en el orden en que llegaron.
+- **Cola vacía:** `desencolar` devuelve `null` sin errores y la cola queda con `frente` y `final` en `null`.
+- **Sin ciclos:** la prueba lee el código fuente de `encolar` y `desencolar` y comprueba que no aparezcan las palabras `for`, `while` ni `do`.
+- **Prueba aleatoria:** hace 20.000 operaciones al azar (con semilla fija, así siempre es la misma) en la `Cola` y en un arreglo de referencia, y comprueba que siempre coinciden.
+
+### 5. Errores encontrados y cómo se resolvieron
+
+**`AssertionError: Cola vacía: final debe ser null` (`actual: undefined`, `expected: null`)** al ejecutar `node COLAS.js` por primera vez.
+
+- **Causa:** en el constructor de `Cola` faltaba la línea `this.final = null;`. Una propiedad que nunca se asigna vale `undefined`, y `undefined` no es `null`: la prueba usa `strictEqual`, que no los considera iguales.
+- **Consecuencia que habría tenido:** `encolar` pregunta `this.final === null`. Con `undefined` esa condición es falsa, así que entraría al `else` y trataría de leer `this.final.siguiente`, lo que lanza un `TypeError`.
+- **Solución:** agregar `this.final = null;` en el constructor, junto a `frente` y `cantidad`. Con eso las 10 pruebas pasaron.
+- **Lección:** el constructor debe declarar todas las propiedades de la clase con su valor inicial, aunque sea `null`.
+
+### 6. Medición con 100.000 turnos: `Cola` vs. arreglo con `push` y `shift`
+
+Script: `pruebas/comparacion.js` (usa `console.time` y `console.timeEnd`). Ejecuté `node comparacion.js` (carpeta `pruebas`) **tres veces**:
+
+```text
+PS D:\programacion\riwitrabajos\motor-patitas\pruebas> node comparacion.js
+Cola.encolar    x100000: 26.566ms
+Cola.desencolar x100000: 2.244ms
+Array.push      x100000: 8.303ms
+Array.shift     x100000: 7.745s
+Cola vacía: true | Arreglo vacío: true
+PS D:\programacion\riwitrabajos\motor-patitas\pruebas> node comparacion.js
+Cola.encolar    x100000: 23.188ms
+Cola.desencolar x100000: 2.153ms
+Array.push      x100000: 9.727ms
+Array.shift     x100000: 7.742s
+Cola vacía: true | Arreglo vacío: true
+PS D:\programacion\riwitrabajos\motor-patitas\pruebas> node comparacion.js
+Cola.encolar    x100000: 22.201ms
+Cola.desencolar x100000: 2.161ms
+Array.push      x100000: 8.234ms
+Array.shift     x100000: 7.757s
+Cola vacía: true | Arreglo vacío: true
+```
+
+| Operación (x100.000 turnos) | Ejecución 1 | Ejecución 2 | Ejecución 3 | Promedio | Complejidad por operación |
+|---|---|---|---|---|---|
+| `Cola.encolar` | 26,6 ms | 23,2 ms | 22,2 ms | 24,0 ms | O(1) |
+| `Cola.desencolar` | 2,2 ms | 2,2 ms | 2,2 ms | 2,2 ms | O(1) |
+| `Array.push` | 8,3 ms | 9,7 ms | 8,2 ms | 8,8 ms | O(1) amortizado |
+| `Array.shift` | 7.745 ms | 7.742 ms | 7.757 ms | 7.748 ms (7,7 s) | O(n) |
+
+**Cómo se lee:**
+
+- **Sacar un turno:** con 100.000 turnos, `Array.shift` tardó entre **3.450 y 3.600 veces más** que `Cola.desencolar` en las tres ejecuciones (promedio: 7.748 ms contra 2,2 ms, unas 3.540 veces).
+- **Agregar un turno:** `Array.push` fue entre 2,4 y 3,2 veces **más rápido** que `Cola.encolar` (promedio: 8,8 ms contra 24,0 ms, unas 2,7 veces).
+- **Estabilidad:** `Cola.desencolar` casi no cambió (2,15 a 2,24 ms) y `Array.shift` varió solo 15 ms entre las tres ejecuciones (de 7.742 a 7.757 ms). Los tiempos de `encolar` y `push` variaron más, pero siguieron en el mismo orden de magnitud.
+- **Mismo trabajo:** la última línea de cada ejecución confirma que las dos estructuras terminaron vacías.
+
+### 7. Complejidad de cada operación
+
+| Operación | `Cola` (lista enlazada) | Arreglo (`push` / `shift`) |
+|---|---|---|
+| Encolar | O(1) | `push`: O(1) amortizado |
+| Desencolar | O(1) | `shift`: O(n) |
+| Ver el frente | O(1) | O(1) (`arreglo[0]`) |
+| ¿Está vacía? | O(1) | O(1) |
+| Tamaño | O(1) | O(1) |
+
+### 8. Explicación de la diferencia
+
+- **`desencolar` en la cola** solo mueve `frente` al `siguiente` y actualiza el contador: un número fijo de pasos, sin importar si hay 5 o 100.000 turnos. Por eso 100.000 desencolados tardaron solo unos 2,2 ms en las tres ejecuciones.
+- **`shift` en un arreglo** quita el primer elemento y, según la documentación de MDN, mueve cada valor restante una posición a la izquierda. Con n elementos son n - 1 movimientos por llamada: O(n). Repetirlo n veces suma del orden de n² movimientos, y eso explica por qué 100.000 `shift` tardaron segundos. (MDN describe ese comportamiento, pero no indica la complejidad; el O(n) lo deduzco de esa descripción.)
+- **`push` vs. `encolar`:** el arreglo fue más rápido al agregar. Ambos son O(1), pero `encolar` crea un objeto `Nodo` por cada turno y reservar memoria cuesta más que escribir al final de un arreglo. Que dos operaciones tengan la misma complejidad no significa que tarden lo mismo: la notación O ignora las constantes.
+- **Conclusión:** para una fila donde se encola por el final y se atiende por el frente, la lista enlazada con `frente` y `final` evita el costo de sacar del inicio de un arreglo.
+
+### 9. Límites de la medición
+
+- Ejecuté `comparacion.js` **tres veces** en el mismo computador y con Node v24.22.0; en esas tres los resultados fueron muy parecidos. Eso no garantiza que sean iguales en otro computador, con otra versión de Node o con otro estado de la memoria, así que los valores absolutos no deben tomarse como universales. Lo que sí se mantuvo en las tres ejecuciones es que `Cola.desencolar` fue miles de veces más rápido que `Array.shift` con 100.000 turnos.
+- Medí un único tamaño (100.000 turnos), como pide la actividad. Con solo ese dato no puedo mostrar cómo crece `Array.shift` al aumentar n; el O(n) de `shift` se apoya en la descripción de MDN, y la medición es consistente con ella.
+- La medición del arreglo usa `shift` sobre objetos creados con `crearTurno`; no probé otras formas de usar un arreglo como cola.
+
