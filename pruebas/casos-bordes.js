@@ -63,11 +63,11 @@ const es = (valor) => (dato) => dato === valor;
 
 // ===== Los seis casos borde de la actividad =====
 let lista = new ListaEnlazada();
-assert.strictEqual(lista.eliminar(es('A')), null);          // devuelve null
+assert.strictEqual(lista.eliminar(es('A')), null);          
 verificar('Caso 1: eliminar en lista vacía', lista, []);
 
 lista = crear('A');
-assert.strictEqual(lista.eliminar(es('A')), 'A');           // devuelve el dato eliminado
+assert.strictEqual(lista.eliminar(es('A')), 'A');           
 verificar('Caso 2: eliminar el único nodo', lista, []);
 
 lista = crear('A', 'B', 'C');
@@ -77,11 +77,11 @@ verificar('Caso 3: eliminar la cabeza', lista, ['B', 'C']);
 lista = crear('A', 'B', 'C');
 assert.strictEqual(lista.eliminar(es('C')), 'C');
 verificar('Caso 4: eliminar la cola', lista, ['A', 'B']);
-assert.strictEqual(lista.cola.siguiente, null);             // criterio: la nueva cola termina en null
+assert.strictEqual(lista.cola.siguiente, null);             
 
 lista = crear('A', 'B', 'C');
-assert.strictEqual(lista.eliminar(es('Z')), null);          // criterio: devuelve null...
-verificar('Caso 5: eliminar algo que no existe', lista, ['A', 'B', 'C']); // ...y no modifica la lista
+assert.strictEqual(lista.eliminar(es('Z')), null);          
+verificar('Caso 5: eliminar algo que no existe', lista, ['A', 'B', 'C']); 
 
 lista = crear('A', 'B', 'C');
 assert.strictEqual(lista.insertarDespuesDe(es('C'), 'D'), true);
@@ -108,13 +108,13 @@ lista = new ListaEnlazada();
 assert.strictEqual(lista.insertarDespuesDe(es('A'), 'X'), false);
 verificar('Extra 5: insertar en lista vacía', lista, []);
 
-lista = crear('A', 'B', 'A');                               // dato repetido
+lista = crear('A', 'B', 'A');                             
 assert.strictEqual(lista.eliminar(es('A')), 'A');
 verificar('Extra 6: con duplicados elimina solo el primero', lista, ['B', 'A']);
 
 lista = crear('A');
-lista.eliminar(es('A'));                                    // la lista queda vacía...
-lista.agregarAlFinal('N');                                  // ...y debe seguir funcionando
+lista.eliminar(es('A'));                                   
+lista.agregarAlFinal('N');                                
 verificar('Extra 7: la lista sigue usable tras vaciarse', lista, ['N']);
 
 lista = crear('A', 'B', 'C');

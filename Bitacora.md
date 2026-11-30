@@ -323,7 +323,7 @@ OK  Caso 3: eliminar la cabeza -> [B, C] cabeza=B cola=C tamano=2
 OK  Caso 4: eliminar la cola -> [A, B] cabeza=A cola=B tamano=2
 OK  Caso 5: eliminar algo que no existe -> [A, B, C] cabeza=A cola=C tamano=3
 OK  Caso 6: insertar después de la cola -> [A, B, C, D] cabeza=A cola=D tamano=4
-OK  Extra 1: eliminar un nodo intermedio -> [A, C] cabeza=A cola=C tamano=2
+OK   1: eliminar un nodo intermedio -> [A, C] cabeza=A cola=C tamano=2
 OK  Extra 2: insertar después de la cabeza (en medio) -> [A, X, B, C] cabeza=A cola=C tamano=4
 OK  Extra 3: insertar entre dos nodos -> [A, B, X, C] cabeza=A cola=C tamano=4
 OK  Extra 4: insertar donde no existe la condición -> [A, B] cabeza=A cola=B tamano=2
@@ -763,3 +763,114 @@ Cola vacía: true | Arreglo vacío: true
 - Medí un único tamaño (100.000 turnos), como pide la actividad. Con solo ese dato no puedo mostrar cómo crece `Array.shift` al aumentar n; el O(n) de `shift` se apoya en la descripción de MDN, y la medición es consistente con ella.
 - La medición del arreglo usa `shift` sobre objetos creados con `crearTurno`; no probé otras formas de usar un arreglo como cola.
 
+-------------------------------------
+
+# dia 1 semana 2 
+
+## MiniReto 6: urgencias primero (dos colas con prioridad)
+
+La directora médica definió la política: las **urgencias** se atienden antes que cualquier consulta general; entre urgencias se respeta el orden de llegada, y lo mismo entre generales. Cada atención dura **20 minutos** y hay **un solo consultorio**. Se usan **dos instancias de `Cola`**: `urgencias` y `generales`.
+
+### 1. Traza manual (hecha ANTES de programar la simulación)
+
+**Reglas que apliqué para calcular:**
+
+1. Solo se puede atender a quien **ya llegó** (hora de llegada <= hora actual).
+2. Cada vez que el consultorio queda libre, se mira quién espera: si hay urgencias, sale la urgencia más antigua; si no hay urgencias, sale la general más antigua.
+3. Si llegan a la **misma hora** en que el consultorio se libera, esa mascota ya cuenta como "esperando" (llegó a tiempo para ser elegida).
+4. Espera = hora de inicio de atención − hora de llegada.
+
+Hora de referencia: 8:00 = minuto 0 de la mañana.
+
+| Hora | Mascota | Tipo | Llega (min) |
+|---|---|---|---|
+| 8:00 | Toby | General | 0 |
+| 8:05 | Max | General | 5 |
+| 8:10 | Luna | Urgencia | 10 |
+| 8:20 | Simón | General | 20 |
+| 8:25 | Kira | Urgencia | 25 |
+| 8:40 | Nala | General | 40 |
+| 9:00 | Rocky | Urgencia | 60 |
+
+**Paso a paso (cada vez que el consultorio se libera):**
+
+| Consultorio libre a las | Esperando en ese momento | Elegida | Por qué |
+|---|---|---|---|
+| 8:00 | Toby (G) | **Toby** | Es el único que llegó |
+| 8:20 | Max (G), Luna (U), Simón (G, llega justo ahora) | **Luna** | Hay una urgencia; pasa por encima de Max aunque Max llegó antes |
+| 8:40 | Max (G), Simón (G), Kira (U), Nala (G, llega justo ahora) | **Kira** | Hay una urgencia esperando |
+| 9:00 | Max (G), Simón (G), Nala (G), Rocky (U, llega justo ahora) | **Rocky** | Hay una urgencia esperando |
+| 9:20 | Max (G), Simón (G), Nala (G) | **Max** | No hay urgencias; sale la general que llegó primero |
+| 9:40 | Simón (G), Nala (G) | **Simón** | Orden de llegada entre generales |
+| 10:00 | Nala (G) | **Nala** | La única que queda |
+
+**Resultado manual:**
+
+| Orden | Mascota | Tipo | Llegada | Inicio | Fin | Espera (min) |
+|---|---|---|---|---|---|---|
+| 1 | Toby | General | 8:00 | 8:00 | 8:20 | 0 |
+| 2 | Luna | Urgencia | 8:10 | 8:20 | 8:40 | 10 |
+| 3 | Kira | Urgencia | 8:25 | 8:40 | 9:00 | 15 |
+| 4 | Rocky | Urgencia | 9:00 | 9:00 | 9:20 | 0 |
+| 5 | Max | General | 8:05 | 9:20 | 9:40 | 75 |
+| 6 | Simón | General | 8:20 | 9:40 | 10:00 | 80 |
+| 7 | Nala | General | 8:40 | 10:00 | 10:20 | 80 |
+
+**Promedios manuales:**
+
+- Urgencias: (10 + 15 + 0) / 3 = 25 / 3 = **8,33 min**
+- Generales: (0 + 75 + 80 + 80) / 4 = 235 / 4 = **58,75 min**
+
+La mañana termina a las 10:20.
+
+**Detalle que importa:** a las 9:00 Rocky llega en el mismo minuto en que el consultorio queda libre. Si la simulación llamara al siguiente *antes* de registrar esa llegada, atendería a Max (general) y Rocky (urgencia con dificultad para respirar) quedaría esperando. Por eso, en cada ciclo, **primero se registran las llegadas y después se llama al siguiente**.
+
+### 2. Decisiones de diseño
+
+- `Recepcion` guarda **dos instancias de `Cola`** (`urgencias` y `generales`) y decide en cuál va cada turno según `turno.tipo`.
+- `llamarSiguiente()` no usa ciclos ni comparaciones de hora: la prioridad es solo "¿hay algo en `urgencias`? entonces sale de ahí; si no, de `generales`". El orden de llegada dentro de cada tipo lo garantiza la propia `Cola` (FIFO).
+- La simulación es **por eventos con horas en minutos**: las horas "8:05" se convierten a minutos desde la medianoche (8:05 = 485) para poder restar y comparar con números.
+- Cuando el consultorio está libre y **nadie espera**, el reloj salta directamente a la próxima llegada (no avanza minuto a minuto).
+- Se usan **acumuladores** (`sumaEspera` y `cantidad` por tipo) para los promedios, sin volver a recorrer listas.
+- `simulacion.js` exporta la función `simular` y solo imprime el reporte cuando se ejecuta directamente, para poder reutilizarla en las pruebas.
+
+### 3. Resultado del programa
+
+Ejecución de `node simulacion.js` (carpeta `src`):
+
+```text
+Mañana del sábado: orden real de atención
+------------------------------------------------------------------
+1. Toby (General, Control de vacunas) - llegó 8:00 - atendida 8:00 - espera 0 min
+2. Luna (Urgencia, Intoxicación) - llegó 8:10 - atendida 8:20 - espera 10 min
+3. Kira (Urgencia, Herida en pata) - llegó 8:25 - atendida 8:40 - espera 15 min
+4. Rocky (Urgencia, Dificultad para respirar) - llegó 9:00 - atendida 9:00 - espera 0 min
+5. Max (General, Revisión de piel) - llegó 8:05 - atendida 9:20 - espera 75 min
+6. Simón (General, Corte de uñas) - llegó 8:20 - atendida 9:40 - espera 80 min
+7. Nala (General, Desparasitación) - llegó 8:40 - atendida 10:00 - espera 80 min
+------------------------------------------------------------------
+Espera promedio de urgencias: 8,33 min
+Espera promedio de generales: 58,75 min
+El consultorio terminó a las 10:20
+```
+
+### 4. Comparación con la traza manual (paso 6)
+
+El orden, la hora de inicio y la espera de las 7 mascotas, los dos promedios (8,33 y 58,75) y la hora de cierre (10:20) **coinciden** con el cálculo manual hecho antes de programar. No hubo diferencias, así que no hay un error que documentar en este reto.
+
+### 5. Pruebas (`node recepcion.js`, carpeta `pruebas`)
+
+```text
+OK  llamarSiguiente en recepción vacía -> null
+OK  Prioridad: urgencias primero y FIFO dentro de cada tipo
+OK  registrarLlegada rechaza tipos inválidos y turnos que no son objetos
+OK  Criterio 1: ninguna mascota se atiende antes de su hora de llegada
+OK  Criterio 2: ninguna general se atiende habiendo una urgencia esperando
+OK  Criterio 3: dentro de cada tipo se respeta el orden de llegada
+OK  Un solo consultorio: las atenciones no se superponen
+OK  Criterio 4: coincide con la traza manual (promedios 8,33 y 58,75; fin 10:20)
+OK  Sin llegadas: nada atendido y promedios null (sin dividir entre 0)
+OK  Con el consultorio libre y sin cola, el reloj salta a la siguiente llegada
+OK  Una urgencia que llega justo al liberarse el consultorio pasa primero
+OK  La simulación no modifica los datos originales; 8:05 = 485 min
+```
