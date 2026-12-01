@@ -1,8 +1,8 @@
 // src/editor.js
 const RegistroClinico = require("./RegistroClinico");
 const Pila = require("./Pila");
-const Nodo = require("./Nodo"); // <-- NUEVO
-const ListaEnlazada = require("./ListaEnlazada"); // <-- NUEVO
+const Nodo = require("./Nodo"); 
+const ListaEnlazada = require("./ListaEnlazada"); 
 
 class Editor {
   constructor() {
@@ -29,12 +29,12 @@ class Editor {
 
     let actual = historial.cabeza;
     let anterior = null;
-    let indice = 0; // <-- NUEVO: Llevamos la posición
+    let indice = 0; 
     
     while (actual !== null && !condicion(actual.dato)) {
       anterior = actual;
       actual = actual.siguiente;
-      indice++; // <-- Aumentamos el índice al avanzar
+      indice++; 
     }
 
     if (actual === null) return null; 
@@ -47,7 +47,7 @@ class Editor {
       tipo: "eliminar", 
       mascota, 
       atencion: atencionEliminada, 
-      indice: indice // <-- CAMBIADO: Guardamos el número, no el dato
+      indice: indice 
     });
     
     this.pilaRehacer.vaciar();
@@ -90,25 +90,25 @@ class Editor {
     } else if (accion.tipo === "eliminar") {
       let historial = this.registro.obtenerHistorial(accion.mascota);
       if (!historial) {
-        // Si el historial se borró (porque se eliminó el único nodo), lo creamos
+       
         this.registro.historiales.set(accion.mascota, new ListaEnlazada());
         historial = this.registro.obtenerHistorial(accion.mascota);
       }
       
-      // Reinsertamos usando la POSICIÓN EXACTA (índice)
+ 
       if (accion.indice === 0) {
         historial.agregarAlInicio(accion.atencion);
       } else {
         let actual = historial.cabeza;
         let i = 0;
-        // Caminamos hasta el nodo que estaba justo ANTES de donde se eliminó
+        
         while (actual !== null && i < accion.indice - 1) {
           actual = actual.siguiente;
           i++;
         }
         
         if (actual !== null) {
-          // Hacemos el "puente" manualmente insertando el nuevo nodo
+         
           const nuevo = new Nodo(accion.atencion);
           nuevo.siguiente = actual.siguiente;
           actual.siguiente = nuevo;
@@ -138,7 +138,7 @@ class Editor {
       const historial = this.registro.obtenerHistorial(accion.mascota);
       
       if (historial) {
-        // Eliminamos usando la POSICIÓN EXACTA (índice)
+        
         let actual = historial.cabeza;
         let anterior = null;
         let i = 0;
