@@ -1,4 +1,4 @@
-// MINI RETO 6, paso 1:
+// src/Recepcion.js
 const Cola = require("./Cola");
 
 const TIPO_URGENCIA = "Urgencia";
@@ -18,7 +18,7 @@ class Recepcion {
     if (turno.tipo === TIPO_URGENCIA) {
       this.urgencias.encolar(turno);
     } else if (turno.tipo === TIPO_GENERAL) {
-      this.generales.encolar(turno);P
+      this.generales.encolar(turno);
     } else {
       throw new TypeError(
         `Tipo de turno inválido: "${turno.tipo}" (use "${TIPO_URGENCIA}" o "${TIPO_GENERAL}")`
@@ -30,7 +30,13 @@ class Recepcion {
     if (!this.urgencias.estaVacia()) {
       return this.urgencias.desencolar();
     }
-    return this.generales.desencolar();
+    if (!this.generales.estaVacia()) {
+      return this.generales.desencolar();
+    }
+    
+    // VALIDACIÓN DE SEGURIDAD (Instrucción 4)
+    console.log(" Aviso del sistema: Se intentó llamar al siguiente paciente, pero la sala está vacía.");
+    return null; 
   }
 
   hayEspera() {

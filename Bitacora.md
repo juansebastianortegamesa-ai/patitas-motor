@@ -1116,7 +1116,45 @@ No me apareció ningún error al ejecutar las pruebas por primera vez. Sí detec
 - **El historial de acciones no tiene límite de tamaño.** Un editor real suele limitarlo; aquí no se pidió.
 - **Las acciones guardan la referencia a la atención, no una copia.** Si alguien modificara el objeto después de agregarlo, deshacer y rehacer usarían el objeto ya modificado.
 
-### 11. Fuentes
+---------------
+---
 
-- Universidad de Waterloo, curso CS349, apuntes "Undo": describen el diseño con una pila de deshacer y una pila de rehacer, el vaciado de la pila de rehacer cuando se ejecuta un comando nuevo, y el patrón Command (guardar el comando y cómo revertirlo): <https://student.cs.uwaterloo.ca/~cs349/1251/schedule/15-Undo.pdf>
-- Las afirmaciones sobre `ListaEnlazada` (`eliminar` quita la primera coincidencia, `insertarDespuesDe` actualiza `cola`) salen de mi propio código de los MiniRetos 2 y 3 y se comprobaron ejecutándolo.
+## MiniReto 8: Patitas v0.2, simulación integrada y corrección de errores
+
+En este reto final integramos todas las estructuras construidas hasta ahora (`Cola`, `Pila`, `ListaEnlazada`, `RegistroClinico`, `Recepcion` y `Editor`) en una única simulación funcional de la mañana del sábado.
+
+### 1. Simulación del error de la recepcionista (Instrucción 2)
+
+Para probar la robustez del `Editor` en un entorno realista, la simulación incluye un bloque de código que simula un error humano. Cuando se atiende al primer paciente (Toby), ocurre lo siguiente en el código:
+1. La recepcionista lo registra por error en una mascota llamada `"Mascota Fantasma"`.
+2. El sistema detecta el error inmediatamente y ejecuta `editor.deshacer()`.
+3. Finalmente, registra la atención en el historial correcto de `"Toby"`.
+
+**¿Qué ocurre internamente con las estructuras?**
+*   El `Editor` apila la acción `{ tipo: 'agregar', mascota: 'Mascota Fantasma', ... }` en `pilaDeshacer`.
+*   Al llamar a `deshacer()`, el `Editor` lee esa acción, elimina la atención de la lista y, al notar que la lista queda vacía, **borra la entrada del `Map`** (evitando historiales vacíos).
+*   La acción pasa a `pilaRehacer` y luego se registra la acción correcta para Toby.
+*   Esto demuestra que el patrón de comandos reversibles no solo funciona en pruebas aisladas, sino dentro de un flujo de trabajo continuo.
+
+### 2. Validación de seguridad en Recepción (Instrucción 4)
+
+En `src/Recepcion.js`, el método `llamarSiguiente()` fue actualizado para manejar el caso borde de querer llamar a un paciente cuando no hay nadie.
+*   Si las dos colas (`urgencias` y `generales`) están vacías, el sistema no lanza un error de tipo `undefined`.
+*   En su lugar, imprime en consola un aviso amigable: `"⚠️ Aviso del sistema: Se intentó llamar al siguiente paciente, pero la sala está vacía."` y retorna `null`.
+
+### 3. Tabla de Estructuras del Motor Patitas (Instrucción 5)
+
+| Estructura | Principio | Uso en Patitas | Complejidad (Big O) |
+| :--- | :--- | :--- | :--- |
+| **Nodo** | Unidad básica | Guarda el dato y el puntero al siguiente nodo. | O(1) |
+| **Lista Enlazada** | Secuencial | Almacena el historial clínico cronológico de cada mascota. | Agregar al final: O(1)<br>Buscar/Eliminar: O(n) |
+| **Cola** | FIFO (First In, First Out) | Gestiona los turnos de llegada en la recepción (Urgencias y Generales). | Encolar/Desencolar: O(1) |
+| **Pila** | LIFO (Last In, First Out) | Almacena las acciones para el Editor (Deshacer/Rehacer). | Apilar/Desapilar: O(1) |
+| **Map (Diccionario)** | Clave-Valor | Asocia el nombre de la mascota con su Lista Enlazada de historial. | Búsqueda por clave: O(1) |
+| **Editor** | Historial de Estados | Envuelve al RegistroClínico y usa dos Pilas para revertir o repetir acciones. | Deshacer/Rehacer: O(1) |
+
+### 4. Resultados de la simulación integrada
+
+Al ejecutar `node src/simulacion.js`, el sistema procesa la mañana, atiende a las 7 mascotas respetando la prioridad de urgencias (FIFO y Colas), y muestra el historial clínico actualizado en el `Map` del `Editor`, confirmando que las 7 atenciones quedaron en el lugar correcto y que "Mascota Fantasma" fue eliminada con éxito.
+
+
