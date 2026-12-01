@@ -35,8 +35,9 @@ for (const mascota of registro.historiales.keys()) {
 
   let costoTotal = 0;
   historial.recorrer((atencion) => {
-    costoTotal += atencion.costo;
-    const costoTexto = atencion.costo.toLocaleString("es-CO");
+    const costo = atencion.costo ?? 0;
+    costoTotal += costo;
+    const costoTexto = costo.toLocaleString("es-CO");
     console.log(
       `  • ${atencion.fecha} - ${atencion.motivo} (${atencion.veterinario}) - $${costoTexto}`
     );
