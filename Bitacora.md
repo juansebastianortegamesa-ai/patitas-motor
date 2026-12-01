@@ -874,3 +874,249 @@ OK  Con el consultorio libre y sin cola, el reloj salta a la siguiente llegada
 OK  Una urgencia que llega justo al liberarse el consultorio pasa primero
 OK  La simulación no modifica los datos originales; 8:05 = 485 min
 ```
+---------------------------------
+
+## mini reto 7
+---
+
+## MiniReto 7: deshacer y rehacer con la pila (LIFO)
+
+La recepcionista registra y elimina atenciones todo el día y a veces se equivoca. Hace falta un botón de **deshacer** y otro de **rehacer**, con la regla de cualquier editor: si después de deshacer se hace una acción nueva, ya no se puede rehacer lo anterior. Para lograrlo implementé la clase `Pila` (`src/Pila.js`) y la clase `Editor` (`src/Editor.js`), que envuelve al `RegistroClinico` y usa **dos pilas**: una de deshacer y otra de rehacer.
+
+### 1. Dibujo previo: la pila (LIFO)
+
+LIFO significa *Last In, First Out*: el **último** en entrar es el **primero** en salir, como una pila de platos. Solo se pone y se quita por arriba, y esa parte de arriba se llama `tope`. Es lo contrario de la `Cola` del MiniReto 5 (FIFO), que necesitaba dos referencias (`frente` y `final`). La pila necesita **una sola**: `tope`.
+
+```text
+ESTADO INICIAL
+tope → null
+cantidad = 0
+
+DESPUÉS DE apilar(A)
+tope ──┐
+       ▼
+     [A | null]
+cantidad = 1
+
+DESPUÉS DE apilar(B)
+tope → [B|•] → [A|null]
+cantidad = 2
+
+DESPUÉS DE apilar(C)
+tope → [C|•] → [B|•] → [A|null]
+cantidad = 3
+
+DESPUÉS DE desapilar()  → devuelve C (el último que entró)
+         [C]  (salió de la pila)
+tope → [B|•] → [A|null]
+cantidad = 2
+```
+
+Qué cambia en cada operación:
+
+| Operación | `tope` | Enlace que cambia | `cantidad` |
+|---|---|---|---|
+| `apilar` en pila vacía | pasa al nodo nuevo | `nuevo.siguiente = null` (el tope anterior era `null`) | +1 |
+| `apilar` con nodos | pasa al nodo nuevo | `nuevo.siguiente = tope anterior` | +1 |
+| `desapilar` con varios nodos | pasa a `tope.siguiente` | ninguno | -1 |
+| `desapilar` el último nodo | pasa a `null` | ninguno | -1 |
+| `desapilar` en pila vacía | no cambia | ninguno (devuelve `null`) | no cambia |
+
+**El orden importa en `apilar`:** primero `nuevo.siguiente = this.tope` y **después** `this.tope = nuevo`. Si se invierte, el nodo nuevo queda apuntándose **a sí mismo** y se pierde toda la pila que estaba debajo (ver el experimento 5 de la sección 7).
+
+**Cómo se mueven las acciones entre las dos pilas del editor:**
+
+```text
+ acción nueva ──► [ pilaDeshacer ] ──── deshacer() ───►  [ pilaRehacer ]
+                        ▲                                       │
+                        └─────────────── rehacer() ◄────────────┘
+
+ Regla del editor: toda acción NUEVA, además de apilarse en pilaDeshacer,
+ VACÍA pilaRehacer (lo que se podía rehacer ya no tiene sentido).
+```
+
+### 2. Decisión: ¿nodos o arreglo?
+
+Construí la pila con **nodos enlazados** (reutilizando `Nodo`, igual que `ListaEnlazada` y `Cola`).
+
+| | Pila con nodos (la que implementé) | Pila con arreglo (`push` / `pop`) |
+|---|---|---|
+| `apilar` | O(1) **en el peor caso**: crea un nodo y mueve `tope` | `push`: O(1) **amortizado** |
+| `desapilar` | O(1): mueve `tope` al `siguiente` | `pop`: O(1) |
+| `verTope`, `estaVacia`, `tamano` | O(1) | O(1) |
+| Peor caso de una sola operación | siempre un número fijo de asignaciones | `push` puede costar O(n) en la vez que el arreglo se llena y hay que copiarlo a un espacio mayor |
+
+**Por qué elegí nodos:**
+
+1. **El requisito es "todas las operaciones en tiempo constante".** Con nodos, *cada* llamada hace un número fijo de asignaciones, sin excepciones. Con un arreglo, `push` es constante solo "en promedio" (amortizado), y el lenguaje no garantiza esa complejidad: depende de cómo lo implemente el motor de JavaScript.
+2. **Coherencia con el proyecto:** ya tengo `Nodo`, `ListaEnlazada` y `Cola`. Reutilizar `Nodo` mantiene la misma lógica de enlaces y el mismo cuidado con el orden de las asignaciones.
+3. **Costo de la decisión:** un objeto `Nodo` por elemento gasta más memoria y es algo más lento en la práctica que escribir al final de un arreglo (en el MiniReto 5 `Array.push` fue unas 2,7 veces más rápido que `Cola.encolar`). Para el historial de una recepción, con pocas acciones, esa diferencia no importa.
+
+*Límite de esta justificación:* que `push` sea O(1) amortizado es conocimiento general de estructuras de datos (arreglos dinámicos); no lo verifiqué contra el estándar de JavaScript ni lo medí para este reto. MDN describe `push` y `pop`, pero no declara su complejidad.
+
+### 3. Análisis de complejidad
+
+**`Pila` (todas O(1), como exige el criterio):**
+
+| Método | Tiempo | Justificación |
+|---|---|---|
+| `apilar(dato)` | O(1) | Crea un nodo y hace tres asignaciones (`nuevo.siguiente`, `tope`, `cantidad`). Sin ciclos |
+| `desapilar()` | O(1) | Comprueba si está vacía y mueve `tope`. Sin ciclos |
+| `verTope()` | O(1) | Lee `tope.dato`. Sin ciclos |
+| `estaVacia()` | O(1) | Compara `cantidad` con 0 |
+| `tamano()` | O(1) | Devuelve el contador (no cuenta nodos) |
+| `vaciar()` | O(1) | Asigna `tope = null` y `cantidad = 0`. Los nodos quedan sin dueño y los libera el recolector de basura; mi código no los recorre |
+
+**`Editor` (el criterio de O(1) aplica a `Pila`; aquí hay operaciones O(n) por la lista simplemente enlazada):**
+
+| Operación | Tiempo | Justificación |
+|---|---|---|
+| `agregar` | O(1) | `Map.has` y `registrarAtencion` (`agregarAlFinal`) son O(1), más `apilar` y `vaciar` |
+| `eliminar` | O(n) | Recorre la lista para encontrar la posición y la vuelve a recorrer para quitarla |
+| `deshacer` de un `agregar` | O(n) | Hay que quitar el **último** nodo, y en una lista simplemente enlazada eso exige llegar al penúltimo (la misma razón del MiniReto 3) |
+| `deshacer` de un `eliminar` | O(1) si era la primera; si no, O(posición) | `agregarAlInicio` es O(1); `insertarDespuesDe` recorre hasta la posición |
+| `rehacer` | O(1) si era un `agregar`; O(posición) si era un `eliminar` | Es el camino contrario de `deshacer` |
+
+### 4. Diseño del `Editor`
+
+El `Editor` aplica **composición**: *tiene* un `RegistroClinico` (`this.registro`) y dos `Pila` (`this.pilaDeshacer` y `this.pilaRehacer`), no hereda de ninguno. Los historiales siguen siendo `ListaEnlazada` dentro del `Map` del `RegistroClinico`; no modifiqué ninguna de esas dos clases.
+
+**Cada acción es un objeto que dice qué se hizo y cómo revertirlo.** El **mismo objeto** viaja de una pila a la otra (no se copia):
+
+| `tipo` | Qué guarda | Qué se hizo | Cómo se revierte |
+|---|---|---|---|
+| `"agregar"` | `mascota`, `atencion`, `creoHistorial` | Se agregó la atención al final del historial | Se quita la **última** atención. Si esa acción creó el historial (`creoHistorial`), también se borra del `Map` |
+| `"eliminar"` | `mascota`, `atencion`, `posicion` | Se quitó la atención que estaba en `posicion` (0 = primera) | Se reinserta en esa **misma posición** |
+
+Cómo se aplican las acciones:
+
+- `deshacer()`: saca la acción del tope de `pilaDeshacer`, la revierte y la apila en `pilaRehacer`.
+- `rehacer()`: saca la acción del tope de `pilaRehacer`, la vuelve a aplicar y la apila en `pilaDeshacer`. Lo hace con `apilar` directo y **no** con `_registrar`, porque `_registrar` vaciaría la pila de rehacer.
+- Acción nueva (`agregar` o `eliminar`): `_registrar` la apila en `pilaDeshacer` y **vacía** `pilaRehacer` con `vaciar()`.
+
+**Por qué basta con guardar la posición (invariante):** como cada acción nueva vacía `pilaRehacer`, cuando se deshace una acción el historial está **exactamente** como quedó justo después de hacerla. Por eso la posición guardada sigue siendo válida. Es la misma razón por la que "ya no se puede rehacer lo anterior" no es un capricho: sin esa regla, las posiciones guardadas podrían apuntar a un historial distinto.
+
+### 5. Decisiones de diseño
+
+- **Se revierte por posición, no por contenido.** El enunciado no lo dice; lo elegí porque la misma atención (el mismo objeto) puede aparecer dos veces en un historial. Ver el riesgo 1 de la sección 8.
+- **Una acción que no cambia nada no se anota.** `eliminar` sin coincidencias (o sobre una mascota sin historial) devuelve `null`, no se apila en `pilaDeshacer` y **no vacía** `pilaRehacer`: no hubo acción, así que no se invalida nada.
+- **Los datos inválidos no dejan rastro.** `agregar` llama primero a `registrarAtencion`, que valida y lanza `TypeError`. Si lanza, la ejecución se corta antes de tocar las pilas.
+- **`deshacer()` y `rehacer()` devuelven `true`/`false`** (hizo algo / no había nada) en lugar de lanzar un error cuando la pila está vacía. Es el mismo criterio de `desencolar`, que devuelve `null` en una cola vacía.
+- **`desapilar()` devuelve `null` en una pila vacía.** El inconveniente: no se puede distinguir de apilar un `null`. En este proyecto lo apilado son objetos (acciones), así que no hay ambigüedad.
+- **Deshacer el primer `agregar` de una mascota la quita del `Map`.** Si solo se quitara la atención, quedaría un historial vacío que antes no existía y el registro no quedaría "exactamente como antes".
+- **`vaciar()`** es un método extra de `Pila` (no estaba en el enunciado) para borrar la pila de rehacer en O(1).
+
+### 6. Traza de la secuencia de la actividad (historial de Lola)
+
+Las pilas se escriben de **base a tope** (el último elemento de cada lista es el tope). Los valores esperados los calculé a mano antes de ejecutar el programa; la prueba `pruebas/editor.js` los compara con el estado real de cada paso.
+
+| Paso | Acción | Historial de Lola | Pila deshacer | Pila rehacer | Tamaños (deshacer / rehacer) |
+|---|---|---|---|---|---|
+| Inicio | — | (sin historial) | `[]` | `[]` | 0 / 0 |
+| 1 | `agregar A` | `[A]` | `[agregar A]` | `[]` | 1 / 0 |
+| 2 | `agregar B` | `[A, B]` | `[agregar A, agregar B]` | `[]` | 2 / 0 |
+| 3 | `eliminar A` | `[B]` | `[agregar A, agregar B, eliminar A]` | `[]` | 3 / 0 |
+| 4 | `deshacer` | `[A, B]` | `[agregar A, agregar B]` | `[eliminar A]` | 2 / 1 |
+| 5 | `deshacer` | `[A]` | `[agregar A]` | `[eliminar A, agregar B]` | 1 / 2 |
+| 6 | `rehacer` | `[A, B]` | `[agregar A, agregar B]` | `[eliminar A]` | 2 / 1 |
+| 7 | `agregar C` | `[A, B, C]` | `[agregar A, agregar B, agregar C]` | `[]` | 3 / 0 |
+| 8 | `rehacer` | `[A, B, C]` | `[agregar A, agregar B, agregar C]` | `[]` | 3 / 0 |
+
+**Cómo se lee:**
+
+- **Pasos 1 a 3:** cada acción se apila arriba de `pilaDeshacer`. `pilaRehacer` sigue vacía porque nada se ha deshecho.
+- **Paso 4:** `deshacer` saca el tope (`eliminar A`) y lo revierte: A estaba en la posición 0, así que vuelve con `agregarAlInicio` y el historial regresa a `[A, B]`. La acción se mueve a `pilaRehacer`.
+- **Paso 5:** `deshacer` saca `agregar B` y quita la última atención (B). Cae **encima** de `eliminar A` en `pilaRehacer`: `[eliminar A, agregar B]`. Es LIFO: lo último que se deshizo es lo primero que se rehará.
+- **Paso 6:** `rehacer` saca `agregar B` del tope de `pilaRehacer` y vuelve a agregar B. Regresa a `pilaDeshacer` y `eliminar A` sigue esperando en `pilaRehacer`.
+- **Paso 7:** `agregar C` es una acción **nueva**: se apila en `pilaDeshacer` y `pilaRehacer` se **vacía**. `eliminar A` se pierde: ya no se puede rehacer.
+- **Paso 8:** `pilaRehacer` está vacía, así que `rehacer()` devuelve `false` y no cambia nada: ni el historial ni las pilas.
+
+### 7. Resultados de las pruebas
+
+Ejecuté las pruebas con Node v22.23.5 en el entorno donde preparé el reto. Para la bitácora, vuelve a ejecutarlas en tu computador y, si prefieres, pega tu propia salida.
+
+Ejecución de `node pila.js` (carpeta `pruebas`):
+
+```text
+OK  Pila vacía: tope=null, tamano=0
+OK  desapilar en pila vacía -> null y la pila sigue en estado válido
+OK  Se apilaron A, B, C: tope=C, tamano=3
+OK  verTope muestra C y no modifica la pila
+OK  Orden LIFO: C -> B -> A (entraron A, B, C)
+OK  La pila sigue funcionando después de vaciarse
+OK  Intercalar apilar/desapilar mantiene el orden LIFO
+OK  vaciar deja la pila vacía y utilizable
+OK  apilar, desapilar, verTope, estaVacia, tamano y vaciar no contienen ciclos
+OK  20.000 operaciones aleatorias coinciden con un arreglo de referencia
+```
+
+Ejecución de `node editor.js` (carpeta `pruebas`). La traza de los ocho pasos que imprime es la de la sección 6; después vienen estas comprobaciones:
+
+```text
+OK  Criterio: después de una acción nueva, rehacer no tiene efecto (devuelve false)
+OK  El Editor reutiliza RegistroClinico y ListaEnlazada; las atenciones son los mismos objetos
+OK  Criterio: deshacer y rehacer con la pila vacía devuelven false y no lanzan errores
+OK  Eliminar la cabeza: deshacer la reinserta en su sitio y rehacer la vuelve a quitar
+OK  Eliminar un nodo intermedio: deshacer la reinserta en su sitio y rehacer la vuelve a quitar
+OK  Eliminar la cola: deshacer la reinserta en su sitio y rehacer la vuelve a quitar
+OK  Eliminar el único nodo: deshacer restaura cabeza y cola
+OK  Con atenciones repetidas, deshacer/rehacer actúan sobre la posición correcta
+OK  eliminar sin coincidencias devuelve null, no se anota y NO vacía rehacer
+OK  Datos inválidos lanzan TypeError sin tocar el historial ni las pilas
+OK  Deshacer el primer agregar de una mascota deja el registro como estaba (sin historial)
+OK  Con varias mascotas, deshacer solo afecta al historial de la acción deshecha
+OK  5000 operaciones aleatorias (agregar/eliminar/deshacer/rehacer): el Editor siempre coincide con el modelo
+```
+
+**Cómo se verifica cada criterio de cumplimiento:**
+
+| Criterio | Cómo se comprueba |
+|---|---|
+| Todas las operaciones de `Pila` son O(1) | `pila.js` lee el código fuente de los seis métodos y comprueba que no contengan `for`, `while` ni `do` (el mismo truco de `COLAS.js`). Además, cada método hace un número fijo de asignaciones (sección 3) |
+| Deshacer revierte exactamente la última acción y rehacer la vuelve a aplicar | Después de **cada** paso, `verificarHistorial` comprueba el contenido, `tamano`, que `cola` sea el último nodo real y que `cabeza` sea `null` si está vacía. Además, eliminar la cabeza, un nodo intermedio, la cola y el único nodo se deshace y se rehace en su posición, y la prueba aleatoria de 5.000 operaciones compara el editor con un modelo de referencia |
+| Después de una acción nueva, rehacer no tiene efecto | Pasos 7 y 8 de la traza, y el experimento 1 de abajo |
+| La traza muestra el estado de ambas pilas en los ocho pasos | Sección 6 |
+| Deshacer o rehacer con la pila vacía no produce errores | La prueba con un editor nuevo y la de "deshacer de más" devuelven `false` sin lanzar nada |
+
+**Las pruebas anteriores siguen pasando** (no modifiqué ninguna clase de los retos anteriores): `nodos.js`, `lista.js`, `casos-bordes.js`, `COLAS.js`, `Recepcion.js` y `reporte.js` terminan sin errores, y `simulacion.js` sigue dando 8,33 y 58,75 minutos de espera promedio.
+
+### 8. Experimentos: ¿las pruebas detectan errores?
+
+Para comprobar que las pruebas sirven, rompí el código a propósito de cinco maneras, en una copia del proyecto, y ejecuté las pruebas. Las cinco roturas fueron detectadas:
+
+| # | Rotura | Qué pasó |
+|---|---|---|
+| 1 | Quitar `this.pilaRehacer.vaciar()` de `_registrar` | `AssertionError: Paso 7: agregar C: pila rehacer`. Después de `agregar C`, la pila de rehacer conservaba `eliminar A` en vez de quedar vacía |
+| 2 | Deshacer un `agregar` quitando "esa atención" por identidad (primera coincidencia) en vez de la última posición | `AssertionError: Deshacer agregar repetido: contenido incorrecto` |
+| 3 | Deshacer un `eliminar` reinsertando siempre al inicio (ignorando la posición) | `AssertionError: Deshacer eliminar un nodo intermedio: contenido incorrecto` |
+| 4 | `rehacer()` anota con `_registrar` en vez de apilar directo | `AssertionError: Paso 6: rehacer: pila rehacer`. Rehacer vaciaba la pila de rehacer y se perdía `eliminar A` |
+| 5 | `Pila.apilar` con el orden invertido (`this.tope = nuevo;` antes de `nuevo.siguiente = this.tope;`) | `RangeError: Invalid array length` |
+
+**La rotura 5, explicada:** con el orden invertido, `nuevo.siguiente = this.tope` ocurre cuando `this.tope` ya vale `nuevo`, así que el nodo queda apuntándose **a sí mismo**. La función de pruebas que recorre la cadena (`datosReales`) nunca llega a `null`: sigue agregando el mismo dato a un arreglo hasta que JavaScript se queda sin espacio y lanza `RangeError`. Es lo mismo que le pasaría a cualquier recorrido de la pila: un ciclo infinito.
+
+### 9. Errores y riesgos detectados
+
+No me apareció ningún error al ejecutar las pruebas por primera vez. Sí detecté cuatro riesgos **al diseñar** el `Editor` y los resolví antes de escribir el código; los dos primeros los comprobé con un experimento.
+
+**Riesgo 1. Revertir por contenido falla con atenciones repetidas.** Mi primera idea era revertir buscando "esa atención" con una condición por identidad (`d => d === atencion`). Pero `ListaEnlazada.eliminar` quita la **primera** coincidencia. Comprobé con un script: en `[A, B, A]` (la misma atención A dos veces), `eliminar(d => d === A)` deja `[B, A]`. Entonces deshacer el último `agregar` habría quitado la A **equivocada**: el historial quedaría en un orden distinto al original.
+- **Solución:** guardar la `posicion` en la acción y quitar o reinsertar **por posición** con `_enPosicion`. El experimento 2 muestra que la prueba lo detectaría.
+
+**Riesgo 2. Un historial vacío que antes no existía.** Si la primera acción de una mascota es un `agregar` y se deshace, quitar solo la atención deja un historial vacío en el `Map`: el registro **no** queda exactamente como antes.
+- **Solución:** el campo `creoHistorial`. Al deshacer, si esa acción creó el historial, se borra del `Map`.
+
+**Riesgo 3. Anotar acciones que no cambiaron nada.** Un `eliminar` sin coincidencias o un `agregar` con datos inválidos no cambian el historial. Si se anotaran, `deshacer` "deshacería" algo que nunca ocurrió y `pilaRehacer` se vaciaría sin motivo.
+- **Solución:** esos casos terminan antes de llamar a `_registrar`.
+
+**Riesgo 4. Rehacer no debe contar como acción nueva.** Es el experimento 4: si `rehacer` usara `_registrar`, vaciaría la pila de rehacer en cada uso.
+
+### 10. Límites
+
+- **`_enPosicion` depende de un detalle de `ListaEnlazada`:** que `eliminar` e `insertarDespuesDe` llamen a la condición una vez por nodo, en orden desde la cabeza, y se detengan en el primero que devuelve `true`. Es lo que hace el código actual y lo que describe su comentario ("el primer nodo que cumpla la condición"), pero si se cambiara esa implementación habría que revisar `Editor`.
+- **Solo se deshace lo hecho a través del `Editor`.** Si otro código modifica `editor.registro` directamente, las pilas dejan de coincidir con el historial.
+- **El historial de acciones no tiene límite de tamaño.** Un editor real suele limitarlo; aquí no se pidió.
+- **Las acciones guardan la referencia a la atención, no una copia.** Si alguien modificara el objeto después de agregarlo, deshacer y rehacer usarían el objeto ya modificado.
+
+### 11. Fuentes
+
+- Universidad de Waterloo, curso CS349, apuntes "Undo": describen el diseño con una pila de deshacer y una pila de rehacer, el vaciado de la pila de rehacer cuando se ejecuta un comando nuevo, y el patrón Command (guardar el comando y cómo revertirlo): <https://student.cs.uwaterloo.ca/~cs349/1251/schedule/15-Undo.pdf>
+- Las afirmaciones sobre `ListaEnlazada` (`eliminar` quita la primera coincidencia, `insertarDespuesDe` actualiza `cola`) salen de mi propio código de los MiniRetos 2 y 3 y se comprobaron ejecutándolo.

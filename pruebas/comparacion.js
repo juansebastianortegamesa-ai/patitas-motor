@@ -1,9 +1,8 @@
-// =====================================================================
 // MINI RETO 5, paso 5: Cola (lista enlazada) vs. arreglo con push/shift.
 // Mide cuánto tardan 100.000 turnos en entrar y en salir de cada una.
 // Ejecutar desde la carpeta "pruebas":  node comparacion.js
 // OJO: la parte del arreglo (shift) puede tardar VARIOS SEGUNDOS. Es normal.
-// =====================================================================
+
 const Cola = require("../src/cola");
 
 // Cantidad de turnos que pide la actividad. En JS se puede escribir
