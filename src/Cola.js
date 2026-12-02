@@ -1,5 +1,5 @@
 // MiniReto 1 de la semana 2 del dia 2.
-const Nodo = require("./Nodo");
+const Nodo = require("./nodo");
 
 class Cola {
   constructor() {

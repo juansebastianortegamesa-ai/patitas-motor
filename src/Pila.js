@@ -1,5 +1,5 @@
 // MINI RETO 7, paso 1
-const Nodo = require("./Nodo");
+const Nodo = require("./nodo");
 
 class Pila {
   constructor() {

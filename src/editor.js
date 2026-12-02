@@ -1,7 +1,7 @@
 // src/editor.js
 const RegistroClinico = require("./RegistroClinico");
 const Pila = require("./Pila");
-const Nodo = require("./Nodo"); 
+const Nodo = require("./nodo"); 
 const ListaEnlazada = require("./ListaEnlazada"); 
 
 class Editor {

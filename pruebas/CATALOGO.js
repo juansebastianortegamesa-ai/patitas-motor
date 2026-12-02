@@ -1,4 +1,4 @@
-// MINI RETO 9: pruebas del catálogo recursivo.
+// MINI RETO 9: pruebas del catálogo recursivo. //
 
 const assert = require("assert");
 const fs = require("fs");
@@ -63,7 +63,7 @@ assert.deepStrictEqual(
 );
 console.log("OK  listarCatalogo imprime la jerarquía completa con sangría y precios");
 
-// profundidad(catalogo) correcta antes y después de agregar la subcategoría
+// profundidad(catalogo)
 assert.strictEqual(profundidad(catalogo), 3); 
 assert.strictEqual(profundidad(sub(catalogo, "Vacunas")), 1);
 assert.strictEqual(profundidad({ nombre: "Vacía", servicios: [], subcategorias: [] }), 1);
@@ -84,31 +84,29 @@ assert.ok(despues.includes("      Oftalmología"), "Oftalmología aparece con 3 
 assert.ok(despues.includes("        - Examen de la vista: $120.000"), "su servicio aparece con 4 niveles");
 console.log("OK  Tras agregar Oftalmología: contarServicios=10, profundidad=4 y el listado la incluye (código sin cambios)");
 
-// ninguna función usa ciclos anidados de profundidad fija 
 const fuente = fs.readFileSync(path.join(__dirname, "../src/catalogo.js"), "utf8").replace(/\/\/.*$/gm, "");
 function hayForAnidado(codigo) {
   const inicios = [...codigo.matchAll(/\bfor\s*\(/g)].map((m) => m.index);
   for (const inicio of inicios) {
-    const abre = codigo.indexOf("{", inicio); // llave que abre el bloque del for
+    const abre = codigo.indexOf("{", inicio); 
     let profundidadLlaves = 0;
     let cierra = abre;
     for (; cierra < codigo.length; cierra++) {
       if (codigo[cierra] === "{") profundidadLlaves++;
       if (codigo[cierra] === "}") profundidadLlaves--;
-      if (profundidadLlaves === 0) break; // llave que cierra el bloque
+      if (profundidadLlaves === 0) break; 
     }
-    if (/\bfor\s*\(/.test(codigo.slice(abre, cierra))) return true; // hay otro for adentro
+    if (/\bfor\s*\(/.test(codigo.slice(abre, cierra))) return true; 
   }
   return false;
 }
 assert.strictEqual(hayForAnidado(fuente), false, "hay un for dentro de otro for");
-// Control: el detector SÍ detecta un for anidado (si no, la prueba no probaría nada).
+
 assert.strictEqual(hayForAnidado("for (const a of x) { for (const b of a) { f(b); } }"), true);
 for (const fn of [contarServicios, listarCatalogo, profundidad]) {
   assert.ok(fn.toString().includes(fn.name + "("), `${fn.name} debe llamarse a sí misma`);
 }
 console.log("OK  Ninguna función tiene ciclos anidados y las tres se llaman a sí mismas (recursión)");
 
-// ===== Criterio extra: la sangría usa " ".repeat (requisito técnico) =====
 assert.ok(/"\s+"\.repeat\(/.test(listarCatalogo.toString()), 'listarCatalogo debe usar " ".repeat(nivel)');
 console.log('OK  La sangría se hace con " ".repeat(...)');

@@ -1,6 +1,6 @@
 //mini reto 2 paso 6 //
 
-const assert = require('assert'); // esta modulo  sirve para soltar error si algo no se cumple//
+const assert = require('assert'); // esta modulo  sirve para soltar error si algo no se cumple// 
 const ListaEnlazada = require("../src/ListaEnlazada");
 
 

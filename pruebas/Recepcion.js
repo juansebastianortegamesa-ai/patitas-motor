@@ -1,17 +1,20 @@
 // MINI RETO 6, paso 6: pruebas de Recepcion y de la simulación.
-// pruebas/editor.js - Corrección de rutas
 const assert = require("assert");
-const Editor = require("../src/editor");
-const RegistroClinico = require("../src/RegistroClinico");
-const ListaEnlazada = require("../src/ListaEnlazada");
+const Recepcion = require("../src/recepcion");
+const {
+  simular,
+  MANANA_SABADO,
+  minutosAHora,
+  horaAMinutos,
+} = require("../src/simulacion");
 
 const turno = (mascota, tipo) => ({ mascota, tipo });
 
-// ===== Recepcion sola =====
+//Recepcion sola 
 let r = new Recepcion();
 assert.strictEqual(r.llamarSiguiente(), null);
 assert.strictEqual(r.hayEspera(), false);
-console.log("OK  llamarSiguiente en recepción vacía -> null");
+console.log("OK  llamarSiguiente en recepción vacía = NULL");
 
 r = new Recepcion();
 const g1 = turno("G1", "General");

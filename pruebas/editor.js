@@ -1,5 +1,4 @@
 // MINI RETO 7, pasos 5 y 6: 
-// pruebas/editor.js
 const assert = require("assert");
 const Editor = require("../src/editor"); 
 const RegistroClinico = require("../src/RegistroClinico");
@@ -242,11 +241,7 @@ console.log("OK  El Editor reutiliza RegistroClinico y ListaEnlazada; las atenci
 }
 
 
-// Prueba aleatoria contra un MODELO DE REFERENCIA
-// Modelo: una lista de "fotos" del estado; deshacer/rehacer solo mueven un puntero.
-// Si el Editor siempre coincide con la foto, deshacer revierte EXACTAMENTE la última acción
-// y rehacer la vuelve a aplicar.
-
+// Prueba aleatoria contra un MODELO DE REFERENCIA.
 {
   let semilla = 2024;
   const aleatorio = () => {

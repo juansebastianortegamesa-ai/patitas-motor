@@ -1,6 +1,6 @@
 // MINI RETO 5, paso 4: pruebas de la Cola con cinco turnos.
 const assert = require("assert");
-const Cola = require("../src/cola"); // ".." sube de "pruebas" a la raíz del proyecto
+const Cola = require("../src/Cola"); // ".." sube de "pruebas" a la raíz del proyecto
 
 const turno = (mascota, tutor, horaLlegada, motivo) => ({
   mascota,

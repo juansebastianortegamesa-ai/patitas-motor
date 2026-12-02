@@ -1,6 +1,6 @@
 //mini 1 paso 3 //
 
-const Nodo = require("../src/Nodo");
+const Nodo = require("../src/nodo");
 
 const nodo1 = new Nodo({
   fecha: "02/02",

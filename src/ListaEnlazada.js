@@ -1,4 +1,4 @@
-const Nodo = require("./Nodo");
+const Nodo = require("./nodo");
 
 class ListaEnlazada {
   constructor() {

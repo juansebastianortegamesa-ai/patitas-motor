@@ -1156,5 +1156,107 @@ En `src/Recepcion.js`, el método `llamarSiguiente()` fue actualizado para manej
 ### 4. Resultados de la simulación integrada
 
 Al ejecutar `node src/simulacion.js`, el sistema procesa la mañana, atiende a las 7 mascotas respetando la prioridad de urgencias (FIFO y Colas), y muestra el historial clínico actualizado en el `Map` del `Editor`, confirmando que las 7 atenciones quedaron en el lugar correcto y que "Mascota Fantasma" fue eliminada con éxito.
+----------------------------------------------------------------
+## MiniReto 9: catálogo de servicios con recursión
+
+El catálogo de la clínica es un **objeto anidado**: cada categoría tiene `nombre`, `servicios` (arreglo de `{ nombre, precio }`) y `subcategorias` (arreglo de categorías con **esta misma forma**). Como cada subcategoría es una categoría más pequeña, el mismo código sirve para cualquier nivel. Eso es lo que permite la recursión sin saber de antemano cuántos niveles hay.
+
+Las tres funciones están en `src/catalogo.js` y la prueba en `pruebas/catalogo.js`.
+
+### 1. Diseño de cada función (escrito antes de programar)
+
+| Función | Caso base | Reducción | Combinación |
+|---|---|---|---|
+| `contarServicios(categoria)` | Categoría **sin subcategorías**: el `for...of` no da ninguna vuelta y el resultado es solo `categoria.servicios.length`. Es un caso base **implícito** (no hay un `if` explícito). | Cada subcategoría es el mismo problema en una categoría más pequeña: `contarServicios(sub)`. | `servicios propios + suma de lo que devuelve cada subcategoría` |
+| `listarCatalogo(categoria, nivel)` | Categoría sin subcategorías: imprime su nombre y sus servicios, y el `for...of` de subcategorías no hace nada. Implícito. | Cada subcategoría se lista con `nivel + 1`. | No devuelve valor: el resultado son las líneas impresas, en el orden en que se imprimen (primero la categoría, luego sus servicios, luego las subcategorías). |
+| `profundidad(categoria)` | Categoría sin subcategorías: `mayorHijo` se queda en 0 y devuelve `1 + 0 = 1`. Implícito. | `profundidad(sub)` de cada subcategoría. | `1 + la MAYOR profundidad entre los hijos` (no la suma: interesa la rama más larga). |
+
+**Decisiones de diseño**
+
+- **`profundidad` cuenta la raíz como nivel 1.** Una categoría sin subcategorías tiene profundidad 1. Por eso el catálogo original da 3 (Patitas > Consultas > Especializada). La actividad no aclara si la raíz cuenta; elegí que sí y lo dejo escrito.
+- **`nivel = 0` por defecto** en `listarCatalogo`, para poder llamarla como `listarCatalogo(catalogo)`.
+- **Sangría de 2 espacios por nivel:** `"  ".repeat(nivel)`. Los servicios van un nivel más adentro que su categoría (`nivel + 1`).
+- **Ciclos:** cada función tiene `for...of` sobre las subcategorías, y ese ciclo contiene la llamada recursiva. Ningún `for` está dentro de otro `for`: la profundidad la recorre la recursión, no ciclos anidados.
+
+### 2. Resultados
+
+Ejecución de `node catalogo.js` (carpeta `pruebas`):
+
+```text
+OK  contarServicios(catalogo) = 9
+OK  contarServicios funciona en subcategorías y en el caso base (Consultas=4, Cirugías=3, Vacunas=2, vacía=0)
+OK  listarCatalogo imprime la jerarquía completa con sangría y precios
+OK  profundidad(catalogo) = 3 antes de agregar la subcategoría
+OK  Tras agregar Oftalmología: contarServicios=10, profundidad=4 y el listado la incluye (código sin cambios)
+OK  Ninguna función tiene ciclos anidados y las tres se llaman a sí mismas (recursión)
+OK  La sangría se hace con " ".repeat(...)
+```
+
+Salida real de `listarCatalogo(catalogo)`:
+
+```text
+Patitas
+  Consultas
+    - Consulta general: $60.000
+    - Consulta a domicilio: $90.000
+    Especializada
+      - Dermatología: $110.000
+      - Cardiología: $130.000
+  Cirugías
+    Esterilización
+      - Gata: $280.000
+      - Perra: $350.000
+    Limpieza dental
+      - Con anestesia: $150.000
+  Vacunas
+    - Rabia: $45.000
+    - Triple felina: $85.000
+```
+
+| Criterio | Resultado |
+|---|---|
+| `contarServicios(catalogo)` con el catálogo original | **9** (2 + 2 + 2 + 1 + 2) |
+| `listarCatalogo(catalogo)` con sangría | Correcto (salida de arriba) |
+| `profundidad(catalogo)` antes de agregar | **3** |
+| Después de agregar "Oftalmología" en "Especializada" | `contarServicios` = **10**, `profundidad` = **4** |
+| Ciclos anidados de profundidad fija | Ninguno (comprobado leyendo el código fuente) |
+
+### 3. Paso 6: agregar una subcategoría sin cambiar el código
+
+```javascript
+especializada.subcategorias.push({
+  nombre: "Oftalmología",
+  servicios: [{ nombre: "Examen de la vista", precio: 120000 }],
+  subcategorias: [],
+});
+```
+
+Sin tocar ninguna función: `contarServicios` pasa de 9 a 10, `profundidad` pasa de 3 a 4 y `listarCatalogo` muestra "Oftalmología" con 3 niveles de sangría y su servicio con 4. Las funciones no saben cuántos niveles hay: cada una solo sabe tratar **una** categoría y delegar sus subcategorías a sí misma.
+
+### 4. Traza de la pila de llamadas: `contarServicios(Cirugías)`
+
+"Cirugías" no tiene servicios propios y tiene dos subcategorías: "Esterilización" (2 servicios) y "Limpieza dental" (1 servicio).
+
+```text
+> contarServicios("Cirugías")  servicios propios=0        (pila: Cirugías)
+  > contarServicios("Esterilización")  propios=2          (pila: Cirugías, Esterilización)
+  < devuelve 2                                            (Esterilización sale de la pila)
+  total acumulado = 0 + 2 = 2                             (pila: Cirugías)
+  > contarServicios("Limpieza dental")  propios=1         (pila: Cirugías, Limpieza dental)
+  < devuelve 1                                            (Limpieza dental sale de la pila)
+  total acumulado = 2 + 1 = 3                             (pila: Cirugías)
+< devuelve 3                                              (pila vacía)
+```
+
+- **Máximo de llamadas apiladas a la vez: 2.** Esterilización y Limpieza dental nunca están en la pila al mismo tiempo: la primera termina y sale antes de que empiece la segunda.
+- **Es una pila (LIFO):** la última llamada en entrar (Esterilización) es la primera en terminar, y recién entonces `Cirugías` retoma su ciclo donde lo había dejado. Es la misma estructura que `Pila.js` del MiniReto 7, pero administrada por JavaScript.
+- Esta traza la escribí a mano y la comprobé con una ejecución instrumentada que imprime cada entrada y salida: coincidió línea por línea.
+
+### 5. Errores y lecciones
+
+- **Olvidar que la recursión necesita avanzar hacia el caso base.** Si el ciclo recorriera `categoria.subcategorias` pero llamara a `contarServicios(categoria)` en vez de `contarServicios(sub)`, la función se llamaría a sí misma con el mismo argumento para siempre y terminaría con `RangeError: Maximum call stack size exceeded` (la pila de llamadas se llena).
+- **`profundidad` no se suma, se compara.** Sumar las profundidades de los hijos daría un número mayor al real cuando hay ramas paralelas; hay que quedarse con la mayor.
+- **Lección:** en recursión sobre estructuras anidadas, primero se define qué hace la función con **una** categoría (caso base) y qué delega a las subcategorías (reducción), y luego cómo junta los resultados (combinación).
+---------------------------------------------------------------------------------
 
 

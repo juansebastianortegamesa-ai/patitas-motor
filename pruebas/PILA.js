@@ -1,5 +1,4 @@
 // MINI RETO 7: pruebas de la Pila (LIFO).
-// Ejecutar desde la carpeta "pruebas":  node pila.js
 const assert = require("assert");
 const Pila = require("../src/Pila");
 
@@ -45,10 +44,10 @@ console.log("OK  desapilar en pila vacía -> null y la pila sigue en estado vál
 });
 console.log("OK  Se apilaron A, B, C: tope=C, tamano=3");
 
-// 4) verTope no modifica la pila
+// 4 verTope no modifica la
 assert.strictEqual(pila.verTope(), "C");
 verificar("verTope no modifica", pila, ["C", "B", "A"]);
-console.log("OK  verTope muestra C y no modifica la pila");
+console.log("OK  C");
 
 // 5) LIFO: sale en orden inverso al de entrada
 const salida = [];
@@ -59,14 +58,14 @@ assert.deepStrictEqual(salida, ["C", "B", "A"]);
 verificar("Vacía tras desapilar todo", pila, []);
 console.log("OK  Orden LIFO:", salida.join(" -> "), "(entraron A, B, C)");
 
-// 6) La pila sigue siendo usable después de vaciarse
+// 6: La pila sigue siendo usable después de vaciarse
 pila.apilar("X");
 verificar("Reuso tras vaciarse", pila, ["X"]);
 assert.strictEqual(pila.desapilar(), "X");
 verificar("Vacía otra vez", pila, []);
-console.log("OK  La pila sigue funcionando después de vaciarse");
+console.log("OK apilar");
 
-// 7) Intercalar apilar y desapilar
+// 7: Intercalar apilar y desapilar
 const p2 = new Pila();
 p2.apilar(1);
 p2.apilar(2);
@@ -77,7 +76,7 @@ assert.strictEqual(p2.desapilar(), 3);
 assert.strictEqual(p2.desapilar(), 1);
 assert.strictEqual(p2.desapilar(), null);
 verificar("Intercalado vacío", p2, []);
-console.log("OK  Intercalar apilar/desapilar mantiene el orden LIFO");
+console.log("OK  Intercalar apilar/desapilar");
 
 // 8) vaciar
 const p3 = new Pila();
@@ -89,23 +88,21 @@ p3.apilar("z");
 verificar("Usable después de vaciar", p3, ["z"]);
 console.log("OK  vaciar deja la pila vacía y utilizable");
 
-// 9) CRITERIO "todas las operaciones son O(1)": ningún método tiene ciclos.
-//    (mismo truco de COLAS.js: leer el código fuente, quitar los comentarios // y buscar
-//     las palabras for / while / do)
+// 9 :
 for (const nombre of ["apilar", "desapilar", "verTope", "estaVacia", "tamano", "vaciar"]) {
   const codigo = Pila.prototype[nombre].toString().replace(/\/\/.*$/gm, "");
   assert.ok(!/\b(for|while|do)\b/.test(codigo), `${nombre} contiene un ciclo`);
 }
 console.log("OK  apilar, desapilar, verTope, estaVacia, tamano y vaciar no contienen ciclos");
 
-// 10) Pruebas aleatorias: 20.000 operaciones contra un arreglo de referencia
+// 10:  20.000 operaciones 
 let semilla = 777;
 const aleatorio = () => {
-  semilla = (semilla * 1664525 + 1013904223) % 4294967296; // generador congruencial lineal
+  semilla = (semilla * 1664525 + 1013904223) % 4294967296; 
   return semilla / 4294967296;
 };
 const p4 = new Pila();
-const modelo = []; // el arreglo de referencia: push y pop trabajan por el final
+const modelo = []; 
 for (let paso = 0; paso < 20000; paso++) {
   const r = aleatorio();
   if (r < 0.55) {
