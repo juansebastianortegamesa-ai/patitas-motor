@@ -136,6 +136,73 @@ class ListaEnlazada {
     this.tamano--;
     return actual.dato;
   }
+
+  // MINI RETO 11: recorrer el historial con llamadas recursivas.
+
+  // Cuenta los nodos VISITÁNDOLOS Devuelve 0 si está vacía.
+  tamanioRecursivo() {
+    return this._tamanioDesde(this.cabeza);
+  }
+
+  _tamanioDesde(nodo) {
+    if (nodo === null) {
+      return 0;
+    }
+    return 1 + this._tamanioDesde(nodo.siguiente); 
+  }
+
+  costoTotalRecursivo() {
+    return this._costoDesde(this.cabeza);
+  }
+
+  _costoDesde(nodo) {
+    if (nodo === null) {
+      return 0; // caso base
+    }
+    return (nodo.dato?.costo ?? 0) + this._costoDesde(nodo.siguiente);
+  }
+
+  buscarRecursivo(condicion) {
+    this._validarCondicion(condicion); 
+    return this._buscarDesde(this.cabeza, condicion);
+  }
+
+  _buscarDesde(nodo, condicion) {
+    if (nodo === null) {
+      return null; 
+    }
+    if (condicion(nodo.dato)) {
+      return nodo.dato; 
+    }
+    return this._buscarDesde(nodo.siguiente, condicion);
+  }
+
+
+  imprimirAlReves(visitar = (dato) => console.log(dato.motivo)) {
+    if (typeof visitar !== "function") {
+      throw new TypeError("imprimirAlReves necesita una función como parámetro");
+    }
+    this._alRevesDesde(this.cabeza, visitar);
+  }
+
+  _alRevesDesde(nodo, visitar) {
+    if (nodo === null) {
+      return; 
+    }
+    this._alRevesDesde(nodo.siguiente, visitar); 
+    visitar(nodo.dato); 
+  }
+
+  // imprimirAlReves (para comparar en el MiniReto 11).
+  imprimirAlRevesIterativo(visitar = (dato) => console.log(dato.motivo)) {
+    if (typeof visitar !== "function") {
+      throw new TypeError("imprimirAlRevesIterativo necesita una función como parámetro");
+    }
+    const datos = this.aArreglo();
+    for (let i = datos.length - 1; i >= 0; i--) {
+      visitar(datos[i]);
+    }
+  }
 }
 
 module.exports = ListaEnlazada;

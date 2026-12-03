@@ -1402,7 +1402,221 @@ Escribí versiones erróneas a propósito y las ejecuté para ver el síntoma re
 - `rutaDeServicio` devuelve un texto; para recorrer cada nombre por separado habría que dividirlo por ` › ` o cambiar la función para que devuelva un arreglo.
 - La profundidad probada es de 4 niveles. No probé un catálogo de miles de niveles; en Node una recursión muy profunda puede terminar en `RangeError: Maximum call stack size exceeded` (la misma pila de llamadas que se vio en el MiniReto 9).
 
+# ---------------------------------------------------------------------------------
+
+## MiniReto 11: recorrer el historial con llamadas recursivas
+
+Cuatro operaciones recursivas nuevas en `ListaEnlazada` (`src/ListaEnlazada.js`): `tamanioRecursivo()`, `costoTotalRecursivo()`, `buscarRecursivo(condicion)` e `imprimirAlReves()`. Cada método público llama a una **auxiliar que recibe un nodo** (`_tamanioDesde`, `_costoDesde`, `_buscarDesde`, `_alRevesDesde`). Las pruebas están en `pruebas/recursion.js` (comparación con las versiones iterativas) y `pruebas/recursion-limite.js` (la prueba **separada** de 100.000 atenciones). Además agregué `imprimirAlRevesIterativo()` como equivalente iterativo, para poder comparar.
+
+### 1. Diseño de cada función (escrito antes de programar)
+
+| Auxiliar | Caso base (cuándo parar) | Reducción (qué recibe la llamada recursiva) | Combinación |
+|---|---|---|---|
+| `_tamanioDesde(nodo)` | `nodo === null` devuelve **0** | `nodo.siguiente` | `1 + lo que devuelve el resto de la cadena` |
+| `_costoDesde(nodo)` | `nodo === null` devuelve **0** | `nodo.siguiente` | `costo de este nodo + lo que devuelve el resto` (sin costo suma 0) |
+| `_buscarDesde(nodo, condicion)` | `nodo === null` devuelve **`null`** (llegó al final sin encontrarlo) | `nodo.siguiente` | Si este nodo cumple la condición, devuelve su dato y **no baja más**. Si no, devuelve lo que devuelva el resto. |
+| `_alRevesDesde(nodo, visitar)` | `nodo === null` no hace nada (`return`) | `nodo.siguiente` | **Primero** baja hasta el final y **después**, al regresar de la llamada, visita este nodo. No devuelve valor. |
+
+**Trazas a mano (comprobadas con una ejecución instrumentada)**
+
+`tamanioRecursivo()` con Mía (2 atenciones): `1 + (1 + 0) = 2`.
+
+`imprimirAlReves()` con Lola:
+
+```text
+> baja a: Vacunación anual
+  > baja a: Control de peso
+    > baja a: Limpieza dental
+      > (nodo null) -> return
+    < regresa y VISITA: Limpieza dental
+  < regresa y VISITA: Control de peso
+< regresa y VISITA: Vacunación anual
+```
+
+Sale: Limpieza dental, Control de peso, Vacunación anual (la más reciente primero), **sin arreglo ni pila explícita**: la pila es la de llamadas de JavaScript. Si se visitara el nodo **antes** de la llamada recursiva (`console.log` primero y `_alRevesDesde(nodo.siguiente)` después), saldría en el orden normal (Vacunación, Control, Limpieza). Lo único que cambia entre "al derecho" y "al revés" es **en qué línea** está el `console.log` respecto a la llamada.
+
+**Por qué la pila de llamadas hace ese trabajo por ti** (explicación pedida en el paso 2)
+
+1. Cada vez que una función llama a otra, JavaScript guarda en la **pila de llamadas** un marco con lo que la función que queda esperando necesita para continuar: sus datos (`nodo`, `visitar`) y **la línea por la que debe seguir** cuando la llamada regrese.
+2. Al bajar por la cadena, cada llamada a `_alRevesDesde` deja su marco pendiente. Los marcos se apilan **en el orden de la lista**: el de Vacunación anual queda abajo y el de Limpieza dental arriba.
+3. Una pila es **LIFO** (el último en entrar es el primero en salir). Cuando se llega a `nodo === null`, esa llamada termina, JavaScript reanuda el marco de arriba (Limpieza dental) **justo en la línea `visitar(nodo.dato)`**, luego el de Control de peso y por último el de Vacunación anual.
+4. Entonces el orden inverso sale solo: lo que se guardó en el orden de la lista se saca en el orden contrario. Es el mismo trabajo que en el MiniReto 7 hacía mi clase `Pila` (con `apilar` y `desapilar`), pero aquí lo hace JavaScript con su propia pila, así que no hace falta arreglo, ni `Pila`, ni ciclo.
+5. No es gratis: cada marco ocupa memoria de esa pila, que es pequeña. Con n nodos hay O(n) marcos pendientes, y por eso con 100.000 se agota (ver la sección 4).
+
+**La misma pila vista en `tamanioRecursivo()` con Lola (3 nodos):**
+
+```text
+_tamanioDesde(Vacunación)        espera: 1 + ?        (pila: 1 marco)
+  _tamanioDesde(Control)         espera: 1 + ?        (pila: 2 marcos)
+    _tamanioDesde(Limpieza)      espera: 1 + ?        (pila: 3 marcos)
+      _tamanioDesde(null)  -> 0                       (caso base; pila: 4 marcos = n + 1)
+    Limpieza:    1 + 0 = 1
+  Control:       1 + 1 = 2
+Vacunación:      1 + 2 = 3
+```
+
+Con n nodos la pila llega a **n + 1 marcos** a la vez. De ahí sale el O(n) de memoria de la recursión.
+
+### 2. Decisiones de diseño
+
+- **Las auxiliares reciben un nodo** y no usan ningún ciclo: lo único que avanza es `nodo.siguiente`.
+- **`tamanioRecursivo` cuenta visitando nodos** y no lee `this.tamano`. Así se puede comparar contra el campo guardado. La actividad lo llama `tamanioRecursivo` (con "i"); el resto de mi clase usa `tamano`, así que lo dejé con el nombre de la guía.
+- **`costoTotalRecursivo` suma 0 si falta el costo** (`nodo.dato?.costo ?? 0`): no produce `NaN`. La atención de Mía con costo 0 cuenta como atención y suma 0 al dinero.
+- **`buscarRecursivo` valida la condición al inicio** (igual que `buscar`), así el error salta aunque la lista esté vacía.
+- **`imprimirAlReves` imprime el motivo por defecto** y acepta una función opcional (`visitar`) para decidir qué hacer con cada atención. Lo usé para probarla sin depender de lo que sale por consola.
+- **Las versiones recursivas no modifican la lista.**
+- **Agregué `imprimirAlRevesIterativo()` para poder comparar.** La actividad pide comparar cada versión recursiva con su equivalente iterativo, y para imprimir al revés no existe uno simple sin estructura auxiliar: en una lista simple no se puede retroceder desde la cola. La versión iterativa copia los datos a un arreglo (`aArreglo()`) y lo recorre de atrás hacia adelante. Es un método **aparte**: `imprimirAlReves()` sigue sin arreglos ni pilas explícitas, como pide el requisito.
+- **Equivalentes iterativos de las otras tres:** `buscar` y `recorrer` (ya existían desde el MiniReto 2 y 3), el contador `tamano` y un conteo con `while` que escribí en la prueba.
+
+### 3. Resultados de las pruebas
+
+`node recursion.js` (carpeta `pruebas`):
+
+```text
+OK  Lola: tamanio=3, costo=$275.000, buscar coincide con la versión iterativa
+OK  Toby: tamanio=3, costo=$265.000, buscar coincide con la versión iterativa
+OK  Mía: tamanio=2, costo=$280.000, buscar coincide con la versión iterativa
+OK  Mía: la atención de costo 0 cuenta (2 atenciones) y suma 0; sin vacunación -> null
+OK  buscarRecursivo devuelve la PRIMERA coincidencia (como buscar)
+OK  Lista vacía: tamanio 0, costo 0, buscar null e imprimirAlReves no imprime nada
+OK  Un solo nodo: tamanio 1, costo 85.000, busca y se imprime bien
+OK  Una atención sin costo suma 0 (sin NaN)
+OK  imprimirAlReves(Lola): Limpieza dental -> Control de peso -> Vacunación anual
+OK  imprimirAlReves coincide con aArreglo().reverse() para Lola, Toby y Mía
+OK  imprimirAlReves por defecto imprime los motivos de Toby de la más reciente a la más antigua
+OK  buscarRecursivo e imprimirAlReves rechazan algo que no sea función
+OK  Listas de 0, 1, 2, 3, 10, 50, 200 y 1.000 atenciones: recursivo == iterativo en las cuatro operaciones
+OK  Los cuatro métodos públicos llaman a una auxiliar recursiva y no hay ciclos
+OK  imprimirAlReves no usa arreglos ni pilas explícitas (solo la pila de llamadas)
+OK  Todas las auxiliares paran con nodo === null
+OK  Después de eliminar, tamanioRecursivo y tamano siguen coincidiendo
+OK  imprimirAlReves (recursiva) y imprimirAlRevesIterativo dan el mismo orden en Lola, Toby y Mía
+OK  Las dos versiones de imprimir al revés coinciden también en listas de 0 a 1.000 atenciones
+OK  imprimirAlRevesIterativo usa un arreglo auxiliar y no llama a la recursiva
+OK  La alternativa O(n²) sin arreglo ni recursión da el mismo orden (se descarta por su costo)
+```
+
+Salida de mi terminal (Node v26.12.0): las 21 comprobaciones pasaron.
+
+| Mascota | Atenciones | Costo total (iterativo = recursivo) | Primera vacunación (`buscar` = `buscarRecursivo`) | Orden de `imprimirAlReves` (motivos) |
+|---|---|---|---|---|
+| Lola | 3 | $275.000 | 02/02 Vacunación anual | Limpieza dental, Control de peso, Vacunación anual |
+| Toby | 3 | $265.000 | 05/04 Vacunación anual | Vacunación anual, Radiografía de pata, Consulta por cojera |
+| Mía | 2 | $280.000 | `null` (sin registro) | Control posquirúrgico, Esterilización |
+
+Las pruebas de los MiniRetos 1 al 10 siguen pasando después de modificar `ListaEnlazada.js`.
+
+### 4. Prueba separada: 100.000 atenciones
+
+`node recursion-limite.js` construye una lista de 100.000 atenciones (con un ciclo) y llama a `tamanioRecursivo()`. La prueba **captura** el error y lo registra, para que el programa termine con normalidad. Lo que ocurrió en mi computador (Node v26.12.0):
+
+```text
+Node v26.12.0 | Prueba con 100.000 atenciones
+======================================================================
+Lista construida: tamano guardado = 100.000
+1) tamanioRecursivo() lanzó RangeError: Maximum call stack size exceeded
+   ¿es un RangeError? true
+2) Después del intento: tamano guardado = 100.000, conteo iterativo = 100.000, cola.siguiente = null
+3) costoTotalRecursivo(): RangeError: Maximum call stack size exceeded
+3) buscarRecursivo(sin coincidencia): RangeError: Maximum call stack size exceeded
+3) imprimirAlReves(sin imprimir): RangeError: Maximum call stack size exceeded
+4) Versión con acumulador (llamada en posición de cola): RangeError: Maximum call stack size exceeded
+5) Conteo iterativo (while): 100.000
+   obtenerTamano() (campo guardado): 100.000
+6) Máximo aproximado de nodos que aguanta tamanioRecursivo en 3 corridas: 9.410, 13.857, 13.857 (precisión de ±100)
+```
+
+**Cómo se lee**
+
+- **Por qué falla:** cada llamada recursiva queda **pendiente** (espera el resultado de la siguiente para sumarle 1), así que hay una llamada apilada por nodo. Con 100.000 nodos se necesitan 100.000 llamadas a la vez, y la pila de llamadas de Node tiene un tamaño limitado. Cuando se agota, lanza `RangeError: Maximum call stack size exceeded`.
+- **Relación con la memoria O(n):** la recursión necesita **O(n) de memoria de pila** (n + 1 marcos a la vez, ver la sección 1), y esa pila es mucho más pequeña que la memoria normal del programa. Por eso un O(n) que en el heap sería inofensivo aquí termina en `RangeError`.
+- **El error no daña los datos:** después del `RangeError`, `tamano` y el conteo iterativo siguen valiendo 100.000 y `cola.siguiente` sigue en `null`. Las operaciones recursivas **solo leen**.
+- **Fallan las cuatro** operaciones recursivas (tamaño, costo, búsqueda sin coincidencia e imprimir al revés), porque las cuatro apilan una llamada por nodo.
+- **Escribir la llamada en posición de cola no lo arregla** (punto 4): una versión con acumulador, donde la llamada recursiva es lo último que se hace, también falló. En mi ejecución Node no optimizó esas llamadas.
+- **El límite exacto no es fijo:** en tres corridas dio 9.410, 13.857 y 13.857 nodos. La primera corrida dio menos que las otras dos; mi hipótesis, que no comprobé, es que la función todavía no estaba optimizada por el motor y sus marcos eran más grandes. El límite depende de la versión de Node, de la memoria de pila disponible y de si el motor ya optimizó la función. Por eso es un rango y no un número exacto.
+
+### 5. Tabla de complejidad y medición: versión iterativa vs versión recursiva
+
+**n** es el número de atenciones. **Pila** es la pila de llamadas (una llamada pendiente por nodo; en V8 mide 984 KB por defecto). **Heap** es la memoria dinámica normal del programa, mucho más grande que la pila.
+
+**Complejidad de tiempo y de memoria de cada operación**
+
+| Operación | Versión | Tiempo | Memoria extra | Con 100.000 atenciones |
+|---|---|---|---|---|
+| Tamaño | Iterativa A: campo guardado, `obtenerTamano()` | **O(1)** | O(1) | 0,00001 ms |
+| Tamaño | Iterativa B: contar con `while` | O(n) | O(1) | 0,34 ms |
+| Tamaño | Recursiva: `tamanioRecursivo()` | O(n) | **O(n) en la pila** | **RangeError** |
+| Costo total | Iterativa: `recorrer` con acumulador | O(n) | O(1) | 0,62 ms |
+| Costo total | Recursiva: `costoTotalRecursivo()` | O(n) | **O(n) en la pila** | **RangeError** |
+| Buscar | Iterativa: `buscar` (`while`) | O(n) en el peor caso | O(1) | 0,69 ms (sin coincidencia) |
+| Buscar | Recursiva: `buscarRecursivo()` | O(n) en el peor caso | O(k) en la pila, con k = posición donde lo encuentra (O(n) si no existe) | **RangeError** (sin coincidencia) |
+| Imprimir al revés | Iterativa con arreglo auxiliar: `imprimirAlRevesIterativo()` | O(n) | **O(n) en el heap** | terminó (100.000 visitadas) |
+| Imprimir al revés | Iterativa sin estructura auxiliar (ciclo dentro de ciclo) | O(n²) | O(1) | no medida: haría unos 5.000 millones de pasos |
+| Imprimir al revés | Recursiva: `imprimirAlReves()` | O(n) | **O(n) en la pila** | **RangeError** |
+
+**Tiempo medido** (milisegundos por llamada, en mi computador con Node v26.12.0). Con n = 100.000 las recursivas no se pueden medir porque lanzan `RangeError`.
+
+| Operación y versión | n = 1.000 | n = 5.000 | n = 100.000 |
+|---|---|---|---|
+| Tamaño, campo guardado | 0,00002 | 0,00001 | 0,00001 |
+| Tamaño, `while` | 0,00155 | 0,00707 | 0,34090 |
+| Tamaño, recursiva | 0,00935 | 0,04601 | RangeError |
+| Costo, `recorrer` | 0,00359 | 0,00988 | 0,61745 |
+| Costo, recursiva | 0,01087 | 0,04700 | RangeError |
+| Buscar, `while` | 0,00295 | 0,00646 | 0,69482 |
+| Buscar, recursiva | 0,00973 | 0,04302 | RangeError |
+| Imprimir al revés, con arreglo | 0,01423 | 0,05826 | terminó |
+| Imprimir al revés, recursiva | 0,01165 | 0,05122 | RangeError |
+
+Los tiempos cambian de una ejecución a otra y de un computador a otro; me sirven para comparar órdenes de magnitud, no como valores exactos.
+
+**Memoria medida o estimada** (de `node recursion-limite.js`, secciones 6 y 9)
+
+| Qué se mide | Valor | Cómo se obtuvo |
+|---|---|---|
+| Tamaño de la pila de V8 por defecto | 984 KB | valor de `--stack-size` que muestra `node --v8-options` (comprobado en Node v22.23.5). 
+| Llamadas apiladas antes del `RangeError` en `tamanioRecursivo` | de 9.410 a 13.857 | búsqueda binaria, 3 corridas, precisión de ±100 |
+| Bytes por llamada recursiva | **estimación:** unos 73 a 107 | 984 KB ÷ llamadas apiladas |
+| Pila necesaria para 100.000 llamadas | **estimación:** de 7,0 a 10,2 MB, frente a 984 KB disponibles | cálculo con la estimación anterior |
+| Arreglo auxiliar de `imprimirAlRevesIterativo` con 100.000 referencias | **teórico:** unos 781 KB finales (8 bytes por referencia). Medido: +2.710 KB de `heapUsed`, que incluye basura temporal del crecimiento del arreglo | `process.memoryUsage().heapUsed`, mediana de 7 mediciones |
+
+**Cómo se lee la tabla**
+
+- **Tamaño:** el campo guardado no cambia con n (0,00001 a 0,00002 ms en todos los tamaños), mientras que contar crece con n (de 0,0016 a 0,34 ms). Es la diferencia entre O(1) y O(n) para la misma respuesta.
+- **Tamaño, costo y búsqueda:** las dos versiones tienen el **mismo O(n) de tiempo**. La diferencia real está en la memoria (O(1) frente a O(n) de pila) y en el tiempo constante. Con n = 5.000 la recursiva tardó 6,5 veces más en el tamaño (0,046 contra 0,0071), 4,8 veces más en el costo (0,047 contra 0,0099) y 6,7 veces más en buscar (0,043 contra 0,0065). Con n = 1.000 tardó 6,0, 3,0 y 3,3 veces más.
+- **Imprimir al revés es el caso contrario:** la versión recursiva fue algo **más rápida** que la del arreglo (0,051 contra 0,058 ms con n = 5.000, unos 12 % menos; 0,0117 contra 0,0142 con n = 1.000), porque la iterativa tiene que crear y llenar un arreglo. Pero es la única que se cae con 100.000.
+- **"O(n) de memoria" no pesa igual en todos los lugares.** El O(n) de la pila se agota hacia los 9.400 a 13.900 nodos porque la pila mide 984 KB. El O(n) del arreglo vive en el heap y con 100.000 referencias ocupa menos de 1 MB teórico, así que funciona.
+
+### 6. Qué versión dejo como oficial en el motor, por operación
+
+| Operación | Versión oficial | Justificación |
+|---|---|---|
+| Tamaño | **Campo `tamano`** (`obtenerTamano()`) | Cuesta O(1) y no depende de n (0,00001 ms con 100.000 atenciones). Se actualiza en cada inserción y eliminación, y las pruebas de los MiniRetos 2 y 3 comprueban que coincide con los nodos reales. Contarlo (con `while` o con recursión) da la misma respuesta con O(n), y la recursiva además gasta O(n) de pila y falla con 100.000. |
+| Costo total | **Iterativa** (`recorrer` con acumulador) | Mismo O(n) de tiempo, pero O(1) de memoria extra. Funcionó con 100.000 (0,62 ms) y con 5.000 fue unas 4,8 veces más rápida. Es la que ya usa `reporte.js`. |
+| Buscar | **Iterativa** (`buscar`) | Mismo argumento: O(1) de memoria extra frente a una llamada apilada por nodo visitado. Funcionó con 100.000 (0,69 ms) y con 5.000 fue unas 6,7 veces más rápida. En el peor caso (el dato no existe) la recursiva recorre toda la cadena y se cae con 100.000. Es la que ya usa `reporte.js`. |
+| Imprimir en orden inverso | **`imprimirAlRevesIterativo()`** (arreglo auxiliar) | Es la única versión simple que terminó con 100.000 atenciones. Su costo extra es O(n) de memoria en el heap, unos 0,8 MB teóricos con 100.000 referencias. La recursiva falla desde unos 9.400 a 13.900 nodos y la que no usa estructuras (ciclo dentro de ciclo) cuesta O(n²). La recursiva queda como versión didáctica y es correcta para historiales cortos. |
+
+**Decisión de fondo:** la recursión encaja bien cuando la profundidad de la recursión es **pequeña y acotada**, como en el catálogo del MiniReto 9, que tiene 3 o 4 niveles. En una lista enlazada la profundidad es **n**, y n puede crecer sin límite. Por eso, para recorrer cadenas largas elijo el ciclo, y para tamaño elijo el contador.
+
+Si el historial de una mascota rara vez pasa de unos cientos de atenciones, la versión recursiva de `imprimirAlReves` también sería defendible por su simplicidad. En ese caso conviene dejar escrito el límite aproximado (unos 9.400 a 13.900 nodos en mi computador). Elegí la iterativa porque el motor no debería caerse si algún día una lista crece más de lo previsto.
+
+### 7. Errores y lecciones
+
+- **Sin caso base la recursión no termina:** si `_tamanioDesde` no comprobara `nodo === null`, intentaría leer `null.siguiente` y lanzaría `TypeError: Cannot read properties of null`.
+- **El orden de las líneas lo cambia todo:** en `_alRevesDesde`, poner la visita **antes** o **después** de la llamada recursiva produce el orden normal o el inverso (comprobado ejecutando las dos versiones).
+- **`RangeError` no es un error de lógica, es un límite:** el código es correcto, pero la pila se agota. Se arregla cambiando de enfoque (iterar), no corrigiendo una línea.
+- **Escribir la llamada "al final" no basta para evitarlo:** en Node la versión con acumulador también falló con 100.000.
+- **Contar no es lo mismo que leer el contador:** `tamanioRecursivo()` cuesta O(n) y `obtenerTamano()` cuesta O(1) para la misma respuesta.
+- **Lección:** la recursión sobre una lista enlazada es elegante para listas cortas, pero su costo en pila crece con n. Antes de usarla hay que preguntarse cuánto puede crecer la entrada.
 
 
+### 8. Límites
 
----------------------------------------------------------------------------------
+- Los tiempos y el límite aproximado de la pila son de **una sola máquina y una versión de Node** (v26.12.0 en mi computador). No son valores universales.
+- Los bytes por llamada son una **estimación** (984 KB de pila divididos entre las llamadas apiladas), no una medición directa. El valor de 984 KB está comprobado en Node v22.23.5, no en Node v26.12.0. El aumento de `heapUsed` del arreglo auxiliar es ruidoso y incluye basura temporal; los 781 KB son un valor teórico (8 bytes por referencia).
+- No medí el tiempo de la alternativa O(n²) para imprimir al revés con 100.000 atenciones (serían unos 5.000 millones de pasos); solo comprobé con listas cortas que da el mismo orden.
+- `imprimirAlReves()` imprime solo el motivo por defecto, como en el ejemplo de la actividad. Para ver otras columnas hay que pasarle una función.
+- `buscarRecursivo` devuelve la **primera** coincidencia, igual que `buscar`. No resuelve el problema de la **última** vacunación (MiniReto 4).
+
+# -------------------------------------------------
+
