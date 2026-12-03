@@ -90,4 +90,81 @@ function profundidad(categoria) {
   return 1 + mayorHijo;
 }
 
-module.exports = { catalogo, contarServicios, listarCatalogo, profundidad };
+// MINI RETO 10: 
+// buscarServicio(categoria, nombre)
+function buscarServicio(categoria, nombre) {
+
+  for (const servicio of categoria.servicios) {
+    if (servicio.nombre === nombre) {
+      return servicio; 
+    }
+  }
+ 
+  for (const sub of categoria.subcategorias) {
+    const encontrado = buscarServicio(sub, nombre);
+    if (encontrado !== null) {
+      return encontrado; 
+    }
+  }
+  return null;
+}
+// rutaDeServicio(categoria, nombre) 
+function rutaDeServicio(categoria, nombre) {
+  for (const servicio of categoria.servicios) {
+    if (servicio.nombre === nombre) {
+      return `${categoria.nombre} › ${servicio.nombre}`;
+    }
+  }
+  for (const sub of categoria.subcategorias) {
+    const camino = rutaDeServicio(sub, nombre);
+    if (camino !== null) {
+      return `${categoria.nombre} › ${camino}`; // antepone su nombre
+    }
+  }
+  return null;
+}
+
+
+// sumaPrecios(categoria) -> suma SIN descuento de toda la rama
+function sumaPrecios(categoria) {
+  let total = 0;
+  for (const servicio of categoria.servicios) {
+    total += servicio.precio;
+  }
+  for (const sub of categoria.subcategorias) {
+    total += sumaPrecios(sub);
+  }
+  return total;
+}
+
+// precioPaquete(categoria)
+const DESCUENTO_PAQUETE = 10; // porcentaje
+
+function precioPaquete(categoria) {
+  const total = sumaPrecios(categoria);
+  return (total * (100 - DESCUENTO_PAQUETE)) / 100;
+}
+
+
+// serviciosEnRango(categoria, minimo, maximo)
+function serviciosEnRango(categoria, minimo, maximo) {
+  let resultado = categoria.servicios.filter(
+    (servicio) => servicio.precio >= minimo && servicio.precio <= maximo
+  );
+  for (const sub of categoria.subcategorias) {
+    resultado = resultado.concat(serviciosEnRango(sub, minimo, maximo));
+  }
+  return resultado;
+}
+
+module.exports = {
+  catalogo,
+  contarServicios,
+  listarCatalogo,
+  profundidad,
+  buscarServicio,
+  rutaDeServicio,
+  sumaPrecios,
+  precioPaquete,
+  serviciosEnRango,
+};

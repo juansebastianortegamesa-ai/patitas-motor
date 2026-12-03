@@ -1260,3 +1260,149 @@ Sin tocar ninguna función: `contarServicios` pasa de 9 a 10, `profundidad` pasa
 ---------------------------------------------------------------------------------
 
 
+
+---
+
+# día 3 semana 2
+
+## MiniReto 10: buscar un servicio y calcular un paquete
+
+Cuatro funciones recursivas nuevas sobre el mismo catálogo del MiniReto 9: `buscarServicio`, `rutaDeServicio`, `precioPaquete` (que usa un auxiliar, `sumaPrecios`) y `serviciosEnRango`. Están en `src/catalogo.js` y se prueban en `pruebas/catalogos-busquedas.js`. Ninguna modifica el catálogo, y las tres del MiniReto 9 (`contarServicios`, `listarCatalogo`, `profundidad`) quedaron intactas.
+
+### 1. Diseño de cada función (escrito antes de programar)
+
+| Función | Caso base (cuándo parar) | Reducción (qué recibe la llamada recursiva) | Combinación (cómo reunir lo que devuelve cada rama) |
+|---|---|---|---|
+| `buscarServicio(categoria, nombre)` | Un servicio propio tiene ese nombre: devuelve ese objeto. O no quedan subcategorías por revisar: devuelve `null`. | `buscarServicio(sub, nombre)` para cada subcategoría. | La **primera** rama que devuelva algo distinto de `null` gana y se **propaga de inmediato**. Las demás ramas ya no se revisan. |
+| `rutaDeServicio(categoria, nombre)` | El servicio está en esta categoría: devuelve `"esta categoría › servicio"`. O no se encuentra: `null`. | `rutaDeServicio(sub, nombre)` para cada subcategoría. | Cada categoría **antepone su nombre** al camino que recibió de su hija: `` `${categoria.nombre} › ${camino}` ``. Si la hija devolvió `null`, no hay camino y no se antepone nada. |
+| `sumaPrecios(categoria)` (auxiliar) | Sin servicios ni subcategorías: devuelve 0 (caso base implícito: ningún ciclo da vueltas). | `sumaPrecios(sub)` para cada subcategoría. | `precios propios + suma de lo que devuelve cada subcategoría`. **Sin descuento.** |
+| `precioPaquete(categoria)` | El de `sumaPrecios`. | El de `sumaPrecios`. | Llama a `sumaPrecios` y aplica el 10 % de descuento **una sola vez**, al final. |
+| `serviciosEnRango(categoria, minimo, maximo)` | Sin servicios ni subcategorías: devuelve `[]`. | `serviciosEnRango(sub, minimo, maximo)` para cada subcategoría. | `servicios propios que cumplen` unidos con `concat` a los que devuelve cada subcategoría. Los dos límites **se incluyen** (`>=` y `<=`). |
+
+### 2. Decisiones de diseño
+
+- **`buscarServicio` devuelve el objeto original, no una copia.** Así quien llama puede comparar con `===` y ver el mismo `{ nombre, precio }` que está dentro del catálogo.
+- **Hay que comprobar `!== null` antes de propagar.** Dentro del ciclo de subcategorías no se puede hacer `return buscarServicio(sub, nombre)` directamente: devolvería lo de la primera hija aunque fuera `null` y nunca revisaría las demás (ver sección 6).
+- **`rutaDeServicio` devuelve un texto** con el separador ` › ` (como en la actividad: `Patitas › Cirugías › Esterilización › Gata`), o `null` si no existe. La actividad no dice si debe ser texto o arreglo; elegí texto porque así está escrito el ejemplo.
+- **El nombre se compara exacto** (`===`): distingue mayúsculas y tildes. `"gata"` no encuentra `"Gata"`.
+- **Con nombres repetidos se devuelve el primero** que se encuentra en el orden del catálogo (primero los servicios propios de la categoría y luego las subcategorías, de arriba abajo).
+- **El descuento se aplica una sola vez, fuera de la recursión.** La suma de toda la rama se hace con `sumaPrecios` y `precioPaquete` descuenta al final. Si el descuento estuviera dentro de la recursión, cada nivel volvería a descontar lo que ya traía descontado.
+- **Aritmética con enteros:** `(total * 90) / 100` en lugar de `total * 0.9`. Con los datos de este catálogo las dos formas dan el mismo resultado (lo comprobé: `780000 * 0.9` da `702000`), así que no es un arreglo de un error que haya visto. Es una precaución, porque `0.9` no se puede representar de forma exacta en binario y con otros totales podría aparecer un resto decimal.
+- **El porcentaje es una constante** (`DESCUENTO_PAQUETE = 10`) y no un número suelto dentro de la fórmula.
+- **`serviciosEnRango` devuelve los objetos originales** (no copias), en el orden del listado del catálogo.
+- **Rango invertido** (`minimo > maximo`): no lanza error, devuelve `[]` porque ningún precio puede ser a la vez mayor que el mínimo y menor que el máximo.
+
+### 3. Resultados
+
+Ejecución de `node CATALOGOS-BUSQUEDAS.JS` (carpeta `pruebas`) **desde un clon limpio** del repositorio (`git clone` del repositorio público `patitas-motor` y luego `cd patitas-motor`, `cd pruebas`):
+
+```text
+OK  buscarServicio encuentra un servicio profundo (Gata) y devuelve el mismo objeto
+OK  buscarServicio encuentra servicios cercanos a la raíz
+OK  buscarServicio devuelve null: sin coincidencias, categoría vacía y rama equivocada
+OK  buscarServicio propaga el primer resultado encontrado sin revisar las demás ramas
+OK  rutaDeServicio: cada categoría antepone su nombre (Patitas › Cirugías › Esterilización › Gata)
+OK  rutaDeServicio devuelve null si el servicio no existe o la categoría está vacía
+OK  precioPaquete(Cirugías) = 702.000 (780.000 con 10 % de descuento una sola vez)
+OK  Contraste: descuento doble daría 631.800, no 702.000
+OK  precioPaquete: categoría vacía = 0, Vacunas = 117.000, catálogo completo = 1.170.000
+OK  serviciosEnRango(80.000, 150.000) = 5 servicios (incluye el límite 150.000)
+OK  serviciosEnRango incluye ambos límites (mínimo y máximo)
+OK  serviciosEnRango devuelve [] sin coincidencias, en categoría vacía y con rango invertido
+OK  Ninguna de las funciones modifica el catálogo
+OK  Una subcategoría nueva se encuentra, se suma y se filtra sin cambiar las funciones
+OK  buscarServicio, rutaDeServicio, sumaPrecios (usada por precioPaquete) y serviciosEnRango son recursivas
+```
+
+| Criterio de la actividad | Resultado |
+|---|---|
+| Ruta a "Gata" | `Patitas › Cirugías › Esterilización › Gata` |
+| "Peluquería" (no existe) | `null` en `buscarServicio` y en `rutaDeServicio` |
+| Servicios entre 80.000 y 150.000 COP (ambos límites incluidos) | **5**: Consulta a domicilio (90.000), Dermatología (110.000), Cardiología (130.000), Con anestesia (150.000) y Triple felina (85.000) |
+| Paquete de Cirugías | **702.000 COP** (780.000 menos 10 %) |
+| Categoría vacía | `buscarServicio` y `rutaDeServicio` devuelven `null`, `precioPaquete` devuelve 0 y `serviciosEnRango` devuelve `[]` |
+| Servicio cercano a la raíz | "Rabia": ruta de 3 nombres, `Patitas › Vacunas › Rabia` |
+| Servicio profundo | "Gata": ruta de 4 nombres, dentro de una categoría de nivel 3 |
+| Búsqueda sin coincidencias | `null` / `[]` según la función |
+
+Prueba adicional que no pedía la actividad: con una subcategoría nueva agregada bajo "Vacunas" ("Refuerzos" con "Refuerzo anual" a 80.000), las cuatro funciones la incluyen **sin cambiar el código**: la ruta es `Patitas › Vacunas › Refuerzos › Refuerzo anual`, el paquete de Vacunas pasa a 189.000 y el rango 80.000–150.000 pasa a 6 servicios.
+
+Las pruebas del MiniReto 9 (`node catalogo.js`) siguen pasando después de modificar `src/catalogo.js`.
+
+### 4. Trazas de las llamadas recursivas
+
+**`rutaDeServicio(Patitas, "Gata")`** (comprobada con una ejecución instrumentada que imprime cada entrada y salida; coincidió línea por línea):
+
+```text
+> rutaDeServicio("Patitas", "Gata")
+  > rutaDeServicio("Consultas", "Gata")
+    > rutaDeServicio("Especializada", "Gata")
+    < null                                          (no está en Especializada)
+  < null                                            (no está en Consultas)
+  > rutaDeServicio("Cirugías", "Gata")
+    > rutaDeServicio("Esterilización", "Gata")
+    < "Esterilización › Gata"                       (caso base: está en sus servicios propios)
+  < "Cirugías › Esterilización › Gata"              (Cirugías antepone su nombre)
+< "Patitas › Cirugías › Esterilización › Gata"      (Patitas antepone su nombre)
+```
+
+- La rama de "Vacunas" **nunca se visita**: Cirugías ya devolvió algo distinto de `null` y Patitas propagó el resultado sin seguir.
+- Máximo de llamadas apiladas a la vez: **3** (Patitas, Cirugías y Esterilización). Coincide con la profundidad del catálogo (`profundidad(catalogo)` = 3).
+- Con "Peluquería" la traza recorre **todas** las categorías (Patitas, Consultas, Especializada, Cirugías, Esterilización, Limpieza dental y Vacunas), cada una devuelve `null` y el resultado final es `null`. Es el peor caso.
+
+**`precioPaquete(Cirugías)`:** "Cirugías" no tiene servicios propios y tiene dos subcategorías.
+
+| Llamada | Servicios propios | Lo que devuelve `sumaPrecios` |
+|---|---|---|
+| `sumaPrecios(Esterilización)` | Gata 280.000 + Perra 350.000 | 630.000 |
+| `sumaPrecios(Limpieza dental)` | Con anestesia 150.000 | 150.000 |
+| `sumaPrecios(Cirugías)` | 0 propios + 630.000 + 150.000 | **780.000** |
+
+`precioPaquete` aplica el descuento una vez: 780.000 × 90 / 100 = **702.000 COP**.
+
+**Contraste numérico: qué pasa si se descuenta dos veces**
+
+| Forma | Cuenta | Resultado |
+|---|---|---|
+| Correcta: sumar todo y descontar una vez | (280.000 + 350.000 + 150.000) × 0,9 | **702.000 COP** |
+| Incorrecta: descontar en las hijas y otra vez en Cirugías | ((630.000 + 150.000) × 0,9) × 0,9. Es decir: Esterilización 630.000 × 0,9 = 567.000, Limpieza dental 150.000 × 0,9 = 135.000, suma 702.000, y Cirugías vuelve a descontar 702.000 × 0,9 | **631.800 COP** |
+
+La diferencia es de 70.200 COP (un 10 % extra de descuento que nadie ofreció). Pasa porque cada nivel de la recursión vuelve a aplicar el descuento sobre algo que ya lo traía. Por eso el descuento va fuera de la recursión.
+
+### 5. Complejidad
+
+Sea **n** el total de nodos del catálogo (categorías + servicios) y **h** la profundidad (máximo de categorías anidadas).
+
+| Función | Tiempo | Espacio | Justificación |
+|---|---|---|---|
+| `buscarServicio` | O(n) en el peor caso | O(h) | En el peor caso (el servicio no existe) se visitan todas las categorías y todos los servicios. Si el servicio está en una rama temprana, se detiene antes. El espacio extra es la pila de llamadas: como mucho h llamadas a la vez. |
+| `rutaDeServicio` | O(n) en el peor caso | O(h) pila + el texto de la ruta | Igual que `buscarServicio`; además construye un texto que mide más o menos h nombres. |
+| `sumaPrecios` / `precioPaquete` | O(n) | O(h) | Visita cada categoría y cada servicio exactamente una vez. |
+| `serviciosEnRango` | O(n + k·h) con k coincidencias | O(h) pila + O(k) resultado | Visita los n nodos una vez. Además `concat` copia el arreglo parcial en cada nivel por el que sube, así que cada coincidencia puede copiarse hasta h veces. Con un catálogo pequeño no se nota. |
+
+Ninguna función tiene ciclos anidados de profundidad fija: la profundidad la recorre la recursión.
+
+### 6. Errores que evité y comprobé
+
+Escribí versiones erróneas a propósito y las ejecuté para ver el síntoma real:
+
+| Error | Síntoma real | Causa |
+|---|---|---|
+| En `rutaDeServicio`, devolver lo de la primera hija sin comprobar `null` (`return` dentro del ciclo de subcategorías) | Para "Gata" devolvió `Patitas › Consultas › null` | La primera subcategoría (Consultas) no tiene a "Gata", devuelve `null`, y ese `null` se usa como si fuera un camino. Nunca se revisan Cirugías ni Vacunas. |
+| Límites exclusivos (`precio > 80000 && precio < 150000`) en `serviciosEnRango` | Devolvió **4** servicios en vez de 5: falta "Con anestesia" (150.000) | El precio de ese servicio es justo el límite superior. Para incluir los dos extremos hay que usar `>=` y `<=`. |
+| Descontar en cada rama (descuento doble) | `precioPaquete(Cirugías)` dio **631.800** en vez de 702.000 | El 10 % se aplica en las hijas y otra vez en la madre. |
+
+**Lección:** en una búsqueda recursiva, la llamada a la hija devuelve un resultado que hay que **inspeccionar** (`!== null`) antes de decidir si se propaga o se sigue con la siguiente rama. Y cuando una operación (como el descuento) debe ocurrir una sola vez, no puede estar dentro de la recursión.
+
+### 7. Límites
+
+- Las funciones **no validan sus argumentos**: si `categoria` fuera `null` o no tuviera `servicios` y `subcategorias`, lanzarían un `TypeError` de JavaScript. Todas las categorías del catálogo tienen esa forma.
+- `buscarServicio` y `rutaDeServicio` distinguen mayúsculas y tildes (`"Peluqueria"` sin tilde no es lo mismo que `"Peluquería"`).
+- Con dos servicios del mismo nombre solo se encuentra el primero.
+- `rutaDeServicio` devuelve un texto; para recorrer cada nombre por separado habría que dividirlo por ` › ` o cambiar la función para que devuelva un arreglo.
+- La profundidad probada es de 4 niveles. No probé un catálogo de miles de niveles; en Node una recursión muy profunda puede terminar en `RangeError: Maximum call stack size exceeded` (la misma pila de llamadas que se vio en el MiniReto 9).
+
+
+
+
+---------------------------------------------------------------------------------
