@@ -1,0 +1,16 @@
+{
+  "name": "patitas-motor",
+  "version": "1.0.0",
+  "description": "Motor de la clínica veterinaria Patitas: historiales, recepción con prioridad, editor con deshacer/rehacer y catálogo de servicios.",
+  "private": true,
+  "scripts": {
+    "demo": "node demo.js",
+    "test": "node pruebas/todo.js",
+    "test:retos": "node pruebas/nodos.js && node pruebas/lista.js && node pruebas/casos-bordes.js && node pruebas/COLAS.js && node pruebas/PILA.js && node pruebas/editor.js && node pruebas/Recepcion.js && node pruebas/CATALOGO.js && node pruebas/CATALOGOS-BUSQUEDAS.JS && node pruebas/recursion.js",
+    "medir:cola": "node pruebas/comparacion.js",
+    "medir:recursion": "node pruebas/recursion-limite.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
