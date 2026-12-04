@@ -1618,7 +1618,7 @@ Si el historial de una mascota rara vez pasa de unos cientos de atenciones, la v
 - `imprimirAlReves()` imprime solo el motivo por defecto, como en el ejemplo de la actividad. Para ver otras columnas hay que pasarle una función.
 - `buscarRecursivo` devuelve la **primera** coincidencia, igual que `buscar`. No resuelve el problema de la **última** vacunación (MiniReto 4).
 
-# -------------------------------------------------
+# ------------------------------------------------------
 
 
 ---
@@ -1826,7 +1826,7 @@ Usé Claude (Anthropic) como asistente de apoyo en este reto. Dejo aquí exactam
 
 ### Qué hice yo con lo que entregó la IA
 
-- Revisé que el código de los MiniRetos 1 a 11 quedara igual que el mío: la IA comparó cada archivo con mi original y las únicas diferencias son las rutas de `require` y las mayúsculas de los nombres.
+- Revisé que el código de los MiniRetos 1 a 11 quedara igual que el mío ( el original): la IA comparó cada archivo con mi original y las únicas diferencias son las rutas de `require` y las mayúsculas de los nombres.
 - Ejecuto yo mismo `node demo.js`, `node pruebas/todo.js` y `npm run test:retos` en mi computador para comprobar los resultados que se registran aquí.
 - Verifico mi historial de git (`git log --oneline`) y hago yo el commit y el tag `v1.0` en mi repositorio.
 
