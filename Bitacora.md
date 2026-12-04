@@ -1623,7 +1623,7 @@ Si el historial de una mascota rara vez pasa de unos cientos de atenciones, la v
 
 ---
 
-# día 4 semana 2
+# día 3 semana 2
 
 ## MiniReto 12: Patitas v1.0, integración, pruebas y documentación
 

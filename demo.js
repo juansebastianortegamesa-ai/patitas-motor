@@ -33,17 +33,16 @@ function titulo(numero, texto) {
 
 console.log("PATITAS v1.0 - DEMOSTRACIÓN DEL MOTOR");
 
-// ---------------------------------------------------------------------------
 // 1. Catálogo de servicios (recursión sobre una jerarquía anidada)
-// ---------------------------------------------------------------------------
+
 titulo(1, "CATÁLOGO DE SERVICIOS");
 listarCatalogo(catalogo); // imprime la jerarquía con sangría
 console.log(`\nServicios en total: ${contarServicios(catalogo)}`);
 console.log(`Niveles de profundidad: ${profundidad(catalogo)}`);
 
-// ---------------------------------------------------------------------------
+
 // 2. Simulación de la mañana (dos colas: urgencias primero)
-// ---------------------------------------------------------------------------
+
 titulo(2, "SIMULACIÓN DE LA MAÑANA DEL SÁBADO (URGENCIAS PRIMERO)");
 const resultado = simular(MANANA_SABADO);
 resultado.atendidos.forEach((a, i) => {
@@ -58,9 +57,7 @@ console.log(`\nEspera promedio de urgencias: ${fmt(resultado.promedios.urgencias
 console.log(`Espera promedio de generales: ${fmt(resultado.promedios.generales)} min`);
 console.log(`El consultorio terminó a las ${minutosAHora(resultado.horaFin)}`);
 
-// ---------------------------------------------------------------------------
 // 3. Corrección con deshacer y rehacer (dos pilas)
-// ---------------------------------------------------------------------------
 titulo(3, "CORRECCIÓN CON DESHACER Y REHACER");
 const editor = new Editor();
 const atencion = (id, fecha, motivo, costo) => ({ id, fecha, motivo, veterinario: "Dra. Ríos", costo });
@@ -90,9 +87,9 @@ estado("rehacer   -> A se elimina otra vez");
 editor.deshacer();
 estado("deshacer  -> A vuelve de nuevo");
 
-// ---------------------------------------------------------------------------
+
 // 4. Historiales finales (lista enlazada por mascota dentro de un Map)
-// ---------------------------------------------------------------------------
+
 titulo(4, "HISTORIALES FINALES");
 const registro = new RegistroClinico();
 const datosClinica = [
@@ -123,9 +120,9 @@ for (const mascota of registro.historiales.keys()) {
 console.log("\nÚltima atención de Lola primero (recursión, sin arreglos):");
 registro.obtenerHistorial("Lola (gata)").imprimirAlReves((a) => console.log(`  ${a.fecha} - ${a.motivo}`));
 
-// ---------------------------------------------------------------------------
+
 // 5. Búsqueda de un servicio con su ruta y precio de paquete
-// ---------------------------------------------------------------------------
+
 titulo(5, "BÚSQUEDA DE UN SERVICIO, RUTA Y PRECIO DE PAQUETE");
 const nombreServicio = "Gata";
 const servicio = buscarServicio(catalogo, nombreServicio);
