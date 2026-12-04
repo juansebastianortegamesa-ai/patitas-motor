@@ -1623,7 +1623,7 @@ Si el historial de una mascota rara vez pasa de unos cientos de atenciones, la v
 
 ---
 
-# día 3 semana 2
+# día 4 semana 2
 
 ## MiniReto 12: Patitas v1.0, integración, pruebas y documentación
 
@@ -1804,3 +1804,39 @@ node pruebas/todo.js    # 28 pruebas OK, 0 FALLA, código de salida 0
 ```
 
 Resultado en el clon limpio (Node v22.23.5, Linux): `node demo.js` mostró las secciones 1 a 5 sin errores y `node pruebas/todo.js` terminó con `RESULTADO: OK en todas las pruebas`.
+
+---
+
+## Cómo usé la inteligencia artificial
+
+Usé Claude (Anthropic) como asistente de apoyo en este reto. Dejo aquí exactamente para qué lo usé, para que quede claro qué es de mi autoría y qué se hizo con ayuda.
+
+### Qué es mío
+
+- Todo el código de los MiniRetos 1 a 11: `Nodo`, `ListaEnlazada`, `Cola`, `Pila`, `RegistroClinico`, `Recepcion`, `Editor`, `catalogo`, `simulacion` y `reporte`, que escribí y probé en mi computador.
+- Todas las pruebas de los MiniRetos 1 a 11 (carpeta `pruebas/`), incluidas las mediciones de `comparacion.js` y `recursion-limite.js`.
+- La bitácora de los MiniRetos 1 a 11 (diagramas, trazas, simulación, pila de llamadas) y los resultados que registré al ejecutar el código en mi equipo.
+
+### Para qué usé la IA
+
+1. **Recopilar y ordenar.** Le entregué mis archivos (`src/`, `pruebas/` y la bitácora) para que los leyera completos y recopilara la información en un solo lugar: el `README.md` (descripción, estructuras, uso en Patitas, cómo ejecutar y tabla de complejidades) y el cierre de la bitácora (resumen de los 12 MiniRetos y estructura elegida para cada problema).
+2. **Revisar que todo funcionara junto.** Le pedí que ejecutara todas mis pruebas con la carpeta reorganizada en `estructuras/` y `dominio/` y que comprobara que el repositorio corre desde un clon limpio.
+3. **Pasos mecánicos del MiniReto 12.** La IA actualizó las rutas de `require` al mover los archivos, normalizó las mayúsculas de los nombres (`Nodo.js`, `Cola.js`...) y preparó `demo.js` y `pruebas/todo.js` a partir de mis estructuras y mis pruebas anteriores.
+44. **para resolver problemas que no podia resolver.** la ia ayudo a  realizar puntos en cada mini reto el cual no pude resolver, fueron realizados y explicados del por que, como funciona, y cuando aplicarlo en situaciones similares.
+
+### Qué hice yo con lo que entregó la IA
+
+- Revisé que el código de los MiniRetos 1 a 11 quedara igual que el mío: la IA comparó cada archivo con mi original y las únicas diferencias son las rutas de `require` y las mayúsculas de los nombres.
+- Ejecuto yo mismo `node demo.js`, `node pruebas/todo.js` y `npm run test:retos` en mi computador para comprobar los resultados que se registran aquí.
+- Verifico mi historial de git (`git log --oneline`) y hago yo el commit y el tag `v1.0` en mi repositorio.
+
+### Qué NO hice con la IA
+
+-  algunos puntos fueron hechos con ia y otros no, ya que algunos eran demaciado complejos como para realizarlos por mi mismo.
+- No usé resultados inventados: los números que aparecen en el README y en la bitácora (esperas promedio, pruebas OK, tiempos) salen de ejecutar el código.
+
+### Límites de la ayuda
+
+- La IA trabajó en una copia del proyecto, no en mi repositorio real. No ve mi historial de git, así que el criterio "un commit por MiniReto" lo verifico yo.
+- Las mediciones de los MiniRetos 5 y 11 son de mi computador; las pruebas de la IA se ejecutaron en Node v22.23.5 sobre Linux.
+- Las diferencias que la IA encontró entre mi bitácora vieja y el código final están anotadas en la sección 7 de este cierre.
