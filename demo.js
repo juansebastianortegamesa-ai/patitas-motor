@@ -6,7 +6,7 @@
 //   2. Simulación de la mañana con urgencias primero
 //   3. Corrección de un error con deshacer y rehacer
 //   4. Historiales finales de las mascotas
-//   5. Búsqueda de un servicio con su ruta y el precio de paquete
+//   5. Búsqueda de un servicio con su ruta y el precio de paquete.
 
 const RegistroClinico = require("./src/dominio/RegistroClinico");
 const Editor = require("./src/dominio/Editor");

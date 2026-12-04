@@ -85,7 +85,7 @@ probar("Nodo (borde): dos nodos se enlazan y un enlace perdido corta la cadena",
   assert.deepStrictEqual(datosDesde(a), ["A"]);
 });
 
-// -------------------------- ListaEnlazada --------------------------
+// -------------------------- ListaEnlazada ---------------------------
 console.log("-- ListaEnlazada");
 probar("ListaEnlazada (normal): agregar al final y al inicio mantiene el orden", () => {
   const l = crearLista("A", "B");
